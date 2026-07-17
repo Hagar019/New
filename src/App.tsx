@@ -87,8 +87,7 @@ import PrivacyPolicy from "./components/PrivacyPolicy";
 import TermsOfService from "./components/TermsOfService";
 import ContactUs from "./components/ContactUs";
 import AiVideoSubtitles from "./components/AiVideoSubtitles";
-import { ChatAssistantBubble } from "./components/ChatAssistantBubble";
-import { PhysicsTutorWorkspace } from "./components/PhysicsTutorWorkspace";
+import CreativeCardDesigner from "./components/CreativeCardDesigner";
 
 import ToastNotification, { showToast } from "./components/ToastNotification";
 import BonusAdButton from "./components/BonusAdButton";
@@ -136,11 +135,83 @@ function DashboardHonorsShowcase({ lang, currentUser, authToken, theme }: Dashbo
   const [draggedGuestId, setDraggedGuestId] = useState<string | null>(null);
   const [dragOverGuestId, setDragOverGuestId] = useState<string | null>(null);
 
+  const playCosmicDragSound = (actionType: 'dragstart' | 'drop' | 'cancel') => {
+    try {
+      const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtxClass) return;
+      const audioCtx = new AudioCtxClass();
+      
+      if (actionType === 'dragstart') {
+        // Subtle celestial rising frequency for particle lift
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(320, audioCtx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(640, audioCtx.currentTime + 0.15);
+        
+        gainNode.gain.setValueAtTime(0.015, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15);
+        
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.15);
+      } else if (actionType === 'drop') {
+        // Dual harmonic celestial chime that resolves beautifully
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        
+        osc1.type = "sine";
+        osc1.frequency.setValueAtTime(480, audioCtx.currentTime);
+        osc1.frequency.exponentialRampToValueAtTime(240, audioCtx.currentTime + 0.28);
+        
+        osc2.type = "sine";
+        osc2.frequency.setValueAtTime(600, audioCtx.currentTime);
+        osc2.frequency.exponentialRampToValueAtTime(300, audioCtx.currentTime + 0.28);
+        
+        gainNode.gain.setValueAtTime(0.02, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.28);
+        
+        osc1.connect(gainNode);
+        osc2.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        
+        osc1.start();
+        osc2.start();
+        osc1.stop(audioCtx.currentTime + 0.28);
+        osc2.stop(audioCtx.currentTime + 0.28);
+      } else if (actionType === 'cancel') {
+        // Muted cosmic tap indicating cancellation
+        const osc = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+        osc.frequency.setValueAtTime(90, audioCtx.currentTime + 0.08);
+        
+        gainNode.gain.setValueAtTime(0.008, audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+        
+        osc.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.08);
+      }
+    } catch (e) {
+      // Audio context might be blocked or not supported by the browser sandbox
+    }
+  };
+
   const handleDragStart = (e: React.DragEvent, id: string) => {
     if (!isOwner) return;
     setDraggedGuestId(id);
     e.dataTransfer.setData("text/plain", id);
     e.dataTransfer.effectAllowed = "move";
+    playCosmicDragSound('dragstart');
   };
 
   const handleDragOver = (e: React.DragEvent, id: string) => {
@@ -160,6 +231,9 @@ function DashboardHonorsShowcase({ lang, currentUser, authToken, theme }: Dashbo
     setDragOverGuestId(null);
 
     if (!sourceId || sourceId === targetId) return;
+
+    // Play subtle cosmic drop sound
+    playCosmicDragSound('drop');
 
     // Rearrange locally first for snappy UX
     const currentGuests = [...honors.guestsOfHonor];
@@ -205,6 +279,9 @@ function DashboardHonorsShowcase({ lang, currentUser, authToken, theme }: Dashbo
   };
 
   const handleDragEnd = () => {
+    if (draggedGuestId) {
+      playCosmicDragSound('cancel');
+    }
     setDraggedGuestId(null);
     setDragOverGuestId(null);
   };
@@ -728,7 +805,7 @@ function DashboardHonorsShowcase({ lang, currentUser, authToken, theme }: Dashbo
                       onDragLeave={() => setDragOverGuestId(null)}
                       className={`inline-flex items-center rounded-xl transition-all shrink-0 relative group ${
                         isOwner ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
-                      } ${draggedGuestId === guest.id ? 'opacity-30 scale-95 border-dashed border-indigo-500/50' : ''} ${
+                      } ${draggedGuestId === guest.id ? 'cosmic-dragging opacity-30 scale-95 border-dashed border-indigo-500/50' : ''} ${
                         dragOverGuestId === guest.id 
                           ? 'border-indigo-500 bg-indigo-950/20 scale-105 shadow-md shadow-indigo-500/25 z-10' 
                           : guest.isHighlighted
@@ -2018,9 +2095,18 @@ export default function App() {
           label:
             lang === "ar" ? "مترجم ومولد ترجمة الفيديو بالذكاء الاصطناعي 🎬" :
             lang === "ku_ba" ? "وەرگێڕ و وەرگێڕانا ڤیدیۆیێ ب ژیرییا دەستکرد 🎬" :
-            lang === "ku_so" ? "وەرگێڕ و دروستکەری ژێرنووسی ڤیدیۆ بە ژیریی دەستکرد 🎬" :
+            lang === "ku_so" ? "وەرگێڕ و دروستکەري ژێرنووسی ڤیدیۆ بە ژیریی دەستکرد 🎬" :
             "AI Video Subtitle & Translator 🎬",
           icon: Video
+        },
+        {
+          id: "creative-designer",
+          label:
+            lang === "ar" ? "مصمم البطاقات الإبداعية وصور AI 🎨" :
+            lang === "ku_ba" ? "دیزاینەرێ کارتێن فیدیۆیێ 🎨" :
+            lang === "ku_so" ? "دیزاینەری کارتەکانی ڤیدیۆ 🎨" :
+            "Creative Card & AI Designer 🎨",
+          icon: Sparkles
         },
         { id: "saved-ideas", label: t.tabSavedIdeas, icon: Bookmark },
         { id: "monetize", label: t.tabMonetize, icon: DollarSign },
@@ -2076,15 +2162,6 @@ export default function App() {
             lang === "ku_so" ? "تاقیکردنەوەی لێهاتوویی پیشەیی" :
             "Professional Physics Quiz",
           icon: Award
-        },
-        {
-          id: "physics-tutor",
-          label:
-            lang === "ar" ? "المعلم الفيزيائي الذكي 🤖" :
-            lang === "ku_ba" ? "مامۆستایێ ژیر یێ فیزیا 🤖" :
-            lang === "ku_so" ? "مامۆستای لێهاتووی فیزیا 🤖" :
-            "Smart AI Physics Tutor 🤖",
-          icon: Bot
         },
         { id: "learning-paths", label: t.tabLearningPaths, icon: GraduationCap },
         { id: "space-news", label: t.tabSpaceNews, icon: Rocket },
@@ -2729,6 +2806,13 @@ export default function App() {
               </div>
             )}
 
+            {/* Creative Card Designer */}
+            {activeTab === "creative-designer" && (
+              <div className="animate-fade-in">
+                <CreativeCardDesigner lang={lang === "ar" ? "ar" : "en"} />
+              </div>
+            )}
+
             {/* 4. Ad Monetization */}
             {activeTab === "monetize" && (
               <div className="space-y-6 animate-fade-in">
@@ -2801,13 +2885,6 @@ export default function App() {
             {activeTab === "physics-quiz" && (
               <div className="animate-fade-in">
                 <PhysicsQuiz lang={lang} />
-              </div>
-            )}
-
-            {/* Smart AI Physics Tutor */}
-            {activeTab === "physics-tutor" && (
-              <div className="animate-fade-in">
-                <PhysicsTutorWorkspace lang={lang} onNavigate={handleNavigate} />
               </div>
             )}
 
@@ -2979,9 +3056,6 @@ export default function App() {
 
       {/* Global Toast Notification Overlay */}
       <ToastNotification />
-
-      {/* Official AI Smart Assistant Chat Bubble & Window */}
-      <ChatAssistantBubble activeTab={activeTab} setActiveTab={setActiveTab} />
 
       {/* Periodic Sponsor Bonus Ad floating button */}
       <BonusAdButton lang={lang} />

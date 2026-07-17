@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Sparkles, Video, Copy, Check, Terminal, Play, ArrowRight, Compass, RefreshCw, Bookmark, Share2, Smartphone, X, Send, Clock, Coins, AlertCircle, Info } from "lucide-react";
+import { Sparkles, Video, Copy, Check, Terminal, Play, ArrowRight, Compass, RefreshCw, Bookmark, Share2, Smartphone, X, Send, Clock, Coins, AlertCircle, Info, Flame, Search } from "lucide-react";
 import { CreatorIdeaResult, logWalletTransaction } from "../types";
 import { Language, translations } from "../translations";
 
@@ -97,6 +97,74 @@ export default function SocialCreatorSuite({ lang = "en" }: SocialCreatorSuitePr
 
   const t = translations[lang];
   const isAr = lang === "ar";
+
+  // New States for Alternative Scenarios and 100 Cosmic Hooks
+  const [activeResultsTab, setActiveResultsTab] = useState<"core" | "alternatives" | "hooks">("core");
+  const [altScenarios, setAltScenarios] = useState<any[] | null>(null);
+  const [loadingAlts, setLoadingAlts] = useState(false);
+  const [selectedAltIdx, setSelectedAltIdx] = useState(0);
+  const [hookSearch, setHookSearch] = useState("");
+  const [selectedHookCategory, setSelectedHookCategory] = useState("all");
+
+  const handleGenerateAlternatives = async () => {
+    const activeTopic = topic.trim() || (result ? result.title : "");
+    if (!activeTopic) return;
+
+    setLoadingAlts(true);
+    setAltScenarios(null);
+    try {
+      const response = await fetch("/api/creator/alternative-scenarios", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          topic: activeTopic,
+          lang
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to generate alternative scenarios.");
+      }
+
+      const data = await response.json();
+      if (data && data.scenarios) {
+        setAltScenarios(data.scenarios);
+        setSelectedAltIdx(0);
+        window.dispatchEvent(
+          new CustomEvent("hagar_toast", {
+            detail: { 
+              title: isAr ? "✨ تم اقتراح السيناريوهات البديلة" : "✨ Alternative Scenarios Compiled", 
+              message: isAr 
+                ? "تم توليد 5 سيناريوهات ومخططات كتلية مع تعليق صوتي زمني بديل!" 
+                : "Successfully generated 5 alternative layouts & timed voiceover outlines!", 
+              type: "success" 
+            }
+          })
+        );
+      } else {
+        throw new Error("Invalid response format.");
+      }
+    } catch (err: any) {
+      console.warn("API alternative generation error, falling back to local simulation:", err);
+      // Fallback
+      const fallback = generateFallbackAlternativeScenariosLocal(activeTopic, isAr);
+      setAltScenarios(fallback.scenarios);
+      setSelectedAltIdx(0);
+      window.dispatchEvent(
+        new CustomEvent("hagar_toast", {
+          detail: { 
+            title: isAr ? "💡 تفعيل المحاكاة المدمجة للسيناريوهات" : "💡 Local Scenario Engine Activated", 
+            message: isAr 
+              ? "تم توليد 5 سيناريوهات فيزيائية بديلة متكاملة بوضع عدم الاتصال بنجاح!" 
+              : "Directly rendered 5 alternative educational outlines offline!", 
+            type: "info" 
+          }
+        })
+      );
+    } finally {
+      setLoadingAlts(false);
+    }
+  };
 
   useEffect(() => {
     const handleStatsUpdate = () => {
@@ -934,6 +1002,48 @@ export default function SocialCreatorSuite({ lang = "en" }: SocialCreatorSuitePr
               </div>
             )}
 
+            {/* Suite Navigation Tabs */}
+            <div className="flex bg-slate-950 p-1 rounded-2xl border border-slate-900 overflow-x-auto gap-1">
+              <button
+                type="button"
+                onClick={() => setActiveResultsTab("core")}
+                className={`flex-1 min-w-[150px] py-3 text-xs font-semibold rounded-xl cursor-pointer transition-all flex items-center justify-center gap-2 ${
+                  activeResultsTab === "core"
+                    ? "bg-slate-900 border border-slate-800 text-cyan-400"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Compass className="w-4 h-4" />
+                <span>{isAr ? "السيناريو والمخطط الأساسي" : "Core Script & Timeline"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveResultsTab("alternatives")}
+                className={`flex-1 min-w-[150px] py-3 text-xs font-semibold rounded-xl cursor-pointer transition-all flex items-center justify-center gap-2 ${
+                  activeResultsTab === "alternatives"
+                    ? "bg-slate-900 border border-slate-800 text-pink-400"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>{isAr ? "5 سيناريوهات ومخططات بديلة" : "5 Alternative Scenarios"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveResultsTab("hooks")}
+                className={`flex-1 min-w-[150px] py-3 text-xs font-semibold rounded-xl cursor-pointer transition-all flex items-center justify-center gap-2 ${
+                  activeResultsTab === "hooks"
+                    ? "bg-slate-900 border border-slate-800 text-yellow-400"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Video className="w-4 h-4" />
+                <span>{isAr ? "موسوعة الـ 100 خطاف فيروسي" : "100 Cosmic Hooks Library"}</span>
+              </button>
+            </div>
+
             {/* Title block */}
             <div className="cosmic-panel p-6 rounded-2xl border border-indigo-500/20 glow-purple flex justify-between items-start gap-4">
               <div className="space-y-1 flex-1">
@@ -985,7 +1095,9 @@ export default function SocialCreatorSuite({ lang = "en" }: SocialCreatorSuitePr
               </button>
             </div>
 
-            {/* Hooks list */}
+            {activeResultsTab === "core" && (
+              <>
+                {/* Hooks list */}
             <div className="cosmic-panel p-6 rounded-2xl border border-slate-800 space-y-4">
               <div className="flex justify-between items-center border-b border-slate-800/80 pb-3">
                 <h4 className="text-xs font-display font-semibold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
@@ -1305,6 +1417,326 @@ export default function SocialCreatorSuite({ lang = "en" }: SocialCreatorSuitePr
                 </div>
               </div>
             </div>
+          </>
+        )}
+
+        {/* Alternatives Tab panel */}
+        {activeResultsTab === "alternatives" && (
+          <div className="space-y-6">
+            {/* Generate Alternatives Button if none generated yet */}
+            {!altScenarios ? (
+              <div className="cosmic-panel p-8 rounded-2xl border border-slate-800 text-center space-y-5">
+                <div className="w-12 h-12 rounded-xl bg-pink-950/30 border border-pink-500/20 text-pink-400 flex items-center justify-center mx-auto">
+                  <Sparkles className="w-6 h-6" />
+                </div>
+                <div className="space-y-1.5 max-w-md mx-auto">
+                  <h4 className="text-sm font-display font-bold text-white">
+                    {isAr ? "اقتراح 5 سيناريوهات ومخططات فيديو بديلة" : "Generate 5 Alternative Video Scenarios"}
+                  </h4>
+                  <p className="text-[11px] text-slate-400 leading-relaxed font-sans">
+                    {isAr
+                      ? "احصل على 5 سيناريوهات متكاملة ومستقلة تماماً لنفس موضوعك، كل سيناريو بأسلوب إخراجي فريد ومدة مخصصة مع المخطط الكتلني والتعليق الصوتي التفصيلي!"
+                      : "Instantly draft 5 complete secondary scripts, structures, and voiceovers for this topic. Each uses a distinct tone, visual mood, and duration!"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={loadingAlts}
+                  onClick={handleGenerateAlternatives}
+                  className="px-6 py-2.5 bg-gradient-to-r from-pink-600 to-indigo-600 hover:from-pink-500 hover:to-indigo-500 text-xs text-white font-bold rounded-xl transition-all cursor-pointer flex items-center gap-2 mx-auto"
+                >
+                  {loadingAlts ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>{isAr ? "جاري صياغة الخيارات البديلة..." : "Compiling alternatives..."}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{isAr ? "اقتراح 5 سيناريوهات بديلة للموضوع" : "Suggest 5 Alternative Scenarios"}</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {/* Alternative Scenario Selector bar */}
+                <div className="flex flex-wrap gap-2 p-1.5 bg-slate-950 rounded-2xl border border-slate-900">
+                  {altScenarios.map((scen, idx) => {
+                    const isSelected = selectedAltIdx === idx;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setSelectedAltIdx(idx)}
+                        className={`flex-1 min-w-[120px] px-3.5 py-2.5 text-xs font-semibold rounded-xl transition-all cursor-pointer text-center ${
+                          isSelected
+                            ? "bg-slate-900 border border-slate-800 text-pink-400 shadow-md"
+                            : "text-slate-400 hover:text-slate-200"
+                        }`}
+                      >
+                        <span className="block text-[8px] text-slate-500 font-mono uppercase tracking-wider mb-0.5">
+                          {isAr ? `السيناريو 0${idx + 1}` : `Scenario 0${idx + 1}`}
+                        </span>
+                        <span className="truncate block max-w-[120px] mx-auto">{scen.style}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Display Selected Alt Scenario details */}
+                <div className="cosmic-panel p-6 rounded-2xl border border-pink-500/10 space-y-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-800/80 pb-4 gap-3">
+                    <div className="space-y-1">
+                      <span className="text-[9px] bg-pink-950/40 text-pink-400 border border-pink-500/20 px-2 py-0.5 rounded-full font-mono uppercase font-bold">
+                        {isAr ? `الأسلوب: ${altScenarios[selectedAltIdx].style}` : `Style: ${altScenarios[selectedAltIdx].style}`}
+                      </span>
+                      <h4 className="text-lg font-display font-bold text-white">
+                        {altScenarios[selectedAltIdx].title}
+                      </h4>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-slate-400 flex items-center gap-1 font-mono">
+                        <Clock className="w-3.5 h-3.5 text-pink-500" />
+                        {altScenarios[selectedAltIdx].duration} {isAr ? "ثانية" : "seconds"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => triggerCopy(altScenarios[selectedAltIdx].title, "alt-title")}
+                        className="p-1.5 bg-slate-900 hover:bg-slate-800 rounded-lg border border-slate-800 text-slate-400 hover:text-white transition-all text-xs flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedSection === "alt-title" ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                        <span>{isAr ? "نسخ العنوان" : "Copy Title"}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Hooks for Alt Scenario */}
+                  <div className="space-y-3">
+                    <div className="flex justify-between items-center">
+                      <span className="text-[10px] text-pink-400 uppercase font-mono tracking-wider font-bold">
+                        {isAr ? "💡 الخطافات المقترحة للبداية" : "💡 Suggested Hooks for Video Start"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => triggerCopy(altScenarios[selectedAltIdx].hooks.join("\n"), "alt-hooks")}
+                        className="text-[10px] text-slate-400 hover:text-white flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedSection === "alt-hooks" ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                        <span>{isAr ? "نسخ كل الخطافات" : "Copy Hooks"}</span>
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      {altScenarios[selectedAltIdx].hooks.map((hook: string, hIdx: number) => (
+                        <div key={hIdx} className="p-3.5 bg-slate-950 rounded-xl border border-slate-900 text-[11px] text-slate-300 relative leading-relaxed">
+                          <span className="absolute top-1.5 right-1.5 text-[8px] bg-pink-950/20 text-pink-400 font-mono px-1.5 rounded">
+                            #0{hIdx + 1}
+                          </span>
+                          <p className="mt-2">"{hook}"</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Timeline for Alt Scenario */}
+                  <div className="space-y-3">
+                    <div className="flex justify-between items-center">
+                      <span className="text-[10px] text-pink-400 uppercase font-mono tracking-wider font-bold">
+                        {isAr ? "⏱️ المخطط الزمني للسيناريو والتعليق الصوتي" : "⏱️ Scenario Timeline & Voiceover Script"}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          triggerCopy(
+                            altScenarios[selectedAltIdx].scriptParts
+                              .map((part: any) => `[${part.timecode}]\nNarrator: ${part.narration}\nVisuals: ${part.visual}`)
+                              .join("\n\n"),
+                            "alt-script"
+                          )
+                        }
+                        className="text-[10px] text-slate-400 hover:text-white flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedSection === "alt-script" ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                        <span>{isAr ? "نسخ المخطط الزمني الكامل" : "Copy Timeline"}</span>
+                      </button>
+                    </div>
+                    <div className="space-y-2.5">
+                      {altScenarios[selectedAltIdx].scriptParts.map((part: any, pIdx: number) => (
+                        <div key={pIdx} className="p-3.5 bg-slate-900/10 border border-slate-850 rounded-xl flex flex-col md:flex-row gap-3.5 items-start text-xs">
+                          <span className="px-2.5 py-1 bg-pink-950/40 text-pink-400 border border-pink-500/10 rounded-lg font-mono text-[10px] font-bold">
+                            {part.timecode}
+                          </span>
+                          <div className="flex-1 space-y-1.5">
+                            <p className="text-slate-200 leading-relaxed">
+                              <strong className="text-indigo-400 text-[10px] uppercase block mb-0.5">{isAr ? "التعليق الصوتي الموصى به:" : "Recommended Voiceover:"}</strong>
+                              "{part.narration}"
+                            </p>
+                            <div className="p-2 bg-slate-950/60 rounded-lg border border-slate-900 text-slate-400 text-[11px] font-mono">
+                              <strong className="text-pink-400 font-sans block mb-0.5">{isAr ? "اللقطة البصرية المقترحة (B-Roll):" : "Suggested B-Roll Video:"}</strong>
+                              {part.visual}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Explanation for Alt Scenario */}
+                  <div className="space-y-2 bg-slate-950/30 p-4 rounded-xl border border-slate-900 text-xs">
+                    <span className="text-[10px] text-emerald-400 font-mono uppercase tracking-wider block font-bold">
+                      {isAr ? "📘 الشرح العلمي والفيزيائي للموضوع" : "📘 Educational Physics Commentary"}
+                    </span>
+                    <p className="text-slate-300 leading-relaxed">
+                      {altScenarios[selectedAltIdx].subjectExplanation}
+                    </p>
+                  </div>
+
+                  {/* Hashtags for Alt Scenario */}
+                  <div className="space-y-1.5">
+                    <span className="text-[9px] text-slate-500 uppercase font-mono block">{isAr ? "الهاشتاجات المقترحة" : "Suggested Hashtags"}</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {altScenarios[selectedAltIdx].hashtags.map((tag: string, tIdx: number) => (
+                        <span
+                          key={tIdx}
+                          onClick={() => triggerCopy(tag, `alt-tag-${tIdx}`)}
+                          className="text-[10px] font-mono px-2 py-0.5 bg-slate-950 border border-slate-850 text-cyan-400 rounded-md hover:border-cyan-500/40 transition-all cursor-pointer select-none"
+                        >
+                          {copiedSection === `alt-tag-${tIdx}` ? (isAr ? "تم النسخ!" : "Copied!") : tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Suggest new alternatives button about the same topic */}
+                  <div className="pt-4 border-t border-slate-850 flex justify-center">
+                    <button
+                      type="button"
+                      disabled={loadingAlts}
+                      onClick={handleGenerateAlternatives}
+                      className="px-5 py-2.5 bg-slate-900 hover:bg-slate-855 border border-slate-800 text-xs text-slate-200 font-bold rounded-xl transition-all cursor-pointer flex items-center gap-2"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${loadingAlts ? "animate-spin" : ""}`} />
+                      <span>{isAr ? "إعادة اقتراح سيناريوهات بديلة جديدة عن نفس الموضوع" : "Suggest more alternative scenarios on same topic"}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Hooks Tab panel */}
+        {activeResultsTab === "hooks" && (
+          <div className="space-y-5">
+            {/* 100 Viral Hooks Search & Filter Section */}
+            <div className="cosmic-panel p-5 rounded-2xl border border-slate-800 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800/60">
+                <div className="space-y-1">
+                  <h4 className="text-sm font-display font-bold text-white flex items-center gap-2">
+                    <Flame className="w-4 h-4 text-yellow-500 animate-pulse" />
+                    <span>{isAr ? "موسوعة الـ 100 خطاف فيروسي لجذب المشاهدين" : "100 Cosmic Viral Hooks Library"}</span>
+                  </h4>
+                  <p className="text-[10px] text-slate-400 font-sans leading-relaxed">
+                    {isAr
+                      ? "مئة بداية ومخطط خاطف مدروسة بدقة لزيادة التفاعل وإبقاء الجمهور متمسكاً بالفيديو!"
+                      : "100 meticulously styled hook structures to explode your social media retention rates!"}
+                  </p>
+                </div>
+                <span className="text-[10px] bg-yellow-950/30 text-yellow-500 border border-yellow-500/20 px-2.5 py-0.5 rounded-full font-mono font-bold uppercase shrink-0">
+                  {isAr ? "100 خطاف نشط" : "100 Live Hooks"}
+                </span>
+              </div>
+
+              {/* Search and Category Filters */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="md:col-span-1 relative">
+                  <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder={isAr ? "ابحث بالخطافات الفيزيائية..." : "Search physics hooks..."}
+                    value={hookSearch}
+                    onChange={(e) => setHookSearch(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-900 focus:border-yellow-500/50 text-xs text-white rounded-xl pl-9 pr-3.5 py-2.5 focus:outline-none"
+                  />
+                </div>
+
+                <div className="md:col-span-2 flex flex-wrap gap-1.5 items-center">
+                  {[
+                    { id: "all", ar: "الكل", en: "All" },
+                    { id: "shocking", ar: "صادمة ومفاجئة", en: "Surreal" },
+                    { id: "mysterious", ar: "أسئلة غامضة", en: "Mysterious" },
+                    { id: "myths", ar: "أخطاء وخرافات", en: "Myths" },
+                    { id: "paradoxes", ar: "مفارقات وتحديات", en: "Paradoxes" },
+                    { id: "quantum", ar: "الكم والنسبية", en: "Quantum" }
+                  ].map((cat) => {
+                    const isSelected = selectedHookCategory === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setSelectedHookCategory(cat.id)}
+                        className={`px-3 py-1.5 text-[10px] font-semibold rounded-lg transition-all cursor-pointer border ${
+                          isSelected
+                            ? "bg-yellow-950/30 border-yellow-500/40 text-yellow-400"
+                            : "bg-slate-950 border-slate-900 text-slate-400 hover:text-slate-200"
+                        }`}
+                      >
+                        {isAr ? cat.ar : cat.en}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Grid of Hooks */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[500px] overflow-y-auto pr-1">
+              {cosmicViralHooks
+                .filter((hook) => {
+                  const matchesCategory = selectedHookCategory === "all" || hook.category === selectedHookCategory;
+                  const matchesSearch = (isAr ? hook.ar : hook.en).toLowerCase().includes(hookSearch.toLowerCase());
+                  return matchesCategory && matchesSearch;
+                })
+                .map((hook, idx) => {
+                  const textToCopy = isAr ? hook.ar : hook.en;
+                  const hookId = `hook-${idx}`;
+                  return (
+                    <div
+                      key={idx}
+                      className="p-4 rounded-xl bg-slate-900/10 border border-slate-850 hover:border-slate-800 transition-all flex flex-col justify-between gap-3 text-xs"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex justify-between items-center">
+                          <span className="text-[8px] bg-slate-950 text-slate-500 font-mono px-1.5 py-0.5 rounded uppercase">
+                            {hook.category}
+                          </span>
+                          <span className="text-[9px] text-slate-600 font-mono font-bold">#0{idx + 1}</span>
+                        </div>
+                        <p className="text-slate-200 leading-relaxed font-sans">
+                          "{isAr ? hook.ar : hook.en}"
+                        </p>
+                      </div>
+
+                      <div className="flex justify-between items-center pt-2 border-t border-slate-900/40">
+                        <span className="text-[9px] text-slate-500 flex items-center gap-1">
+                          <Flame className="w-2.5 h-2.5 text-yellow-500 animate-pulse" />
+                          {isAr ? "معدل تفاعل فيروسي عالي" : "Highly viral hook"}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => triggerCopy(textToCopy, hookId)}
+                          className="px-2.5 py-1 bg-slate-950 hover:bg-slate-900 border border-slate-800 text-[10px] font-semibold text-slate-300 hover:text-white flex items-center gap-1 rounded-lg transition-all cursor-pointer"
+                        >
+                          {copiedSection === hookId ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3 text-cyan-400" />}
+                          <span>{copiedSection === hookId ? (isAr ? "تم النسخ" : "Copied") : (isAr ? "نسخ" : "Copy")}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+        )}
           </div>
         ) : (
           /* Empty State */
@@ -1485,3 +1917,183 @@ export default function SocialCreatorSuite({ lang = "en" }: SocialCreatorSuitePr
     </div>
   );
 }
+
+const generateFallbackAlternativeScenariosLocal = (topic: string, isArabic: boolean) => {
+  const cleanTopic = topic.trim();
+  const styles = isArabic 
+    ? ["ملحمي وسينمائي", "سريع ومثير", "حقائق خاطفة", "كوميدي وبسيط", "أكاديمي عميق"]
+    : ["Epic Cinematic", "Fast & Mind-blowing", "Quick Facts", "Relatable Humorous", "Deep Academic"];
+    
+  const durations = ["60", "30", "15", "45", "90"];
+  
+  const scenarios = [];
+  for (let s = 0; s < 5; s++) {
+    const style = styles[s];
+    const duration = durations[s];
+    const title = isArabic 
+      ? `السيناريو البديل #${s + 1}: سر ${cleanTopic} بأسلوب ${style}!`
+      : `Alternative Scenario #${s + 1}: ${cleanTopic} (${style} Style)`;
+      
+    const hooks = isArabic ? [
+      `🚨 السيناريو #${s + 1}: تخيل لو سالفة ${cleanTopic} طلعت حقيقية بالكامل؟!`,
+      `🌌 بأسلوب ${style}: ليش كل اللي تعرفه عن ${cleanTopic} ممكن يكون غلط؟!`,
+      `🤔 سؤال غريب: شلون الفيزياء دتتحكم بـ ${cleanTopic} وتغير عالمنا اليوم؟`
+    ] : [
+      `🚨 Scenario #${s + 1}: What if everything you knew about ${cleanTopic} was wrong?`,
+      `🌌 In a ${style} vibe: Here is the raw truth about ${cleanTopic}!`,
+      `🤔 Mind-bending question: How does physics shape ${cleanTopic} every second?`
+    ];
+    
+    const partsCount = s === 2 ? 2 : s === 1 ? 3 : 4;
+    const scriptParts = [];
+    const interval = Math.floor(parseInt(duration) / partsCount);
+    
+    for (let i = 0; i < partsCount; i++) {
+      const start = i * interval;
+      const end = i === partsCount - 1 ? parseInt(duration) : (i + 1) * interval;
+      const timecode = `0:${String(start).padStart(2, '0')} - 0:${String(end).padStart(2, '0')}`;
+      
+      const narration = isArabic 
+        ? `[السيناريو ${style}] - هسة يا رفاق الكرام، خلونا نركز بالجزء رقم ${i + 1} من سالفتنا عن ${cleanTopic}. ترة الموضوع يحتاج صفنة حقيقية ومتابعة دقيقة!`
+        : `[${style} Style] - Now explorers, let's focus on part ${i + 1} of our journey into ${cleanTopic}. Spacetime is bending!`;
+        
+      const visual = isArabic 
+        ? `محاكاة بصرية تفاعلية رقم ${i + 1} توضح المبدأ الفيزيائي العظيم`
+        : `Interactive 3D simulated visualization ${i + 1} showcasing the core astrophysical principle`;
+        
+      scriptParts.push({ timecode, narration, visual });
+    }
+    
+    const subjectExplanation = isArabic
+      ? `هذا السيناريو البديل يركز على المفهوم العلمي لـ ${cleanTopic} من منظور ${style}. يعتمد الشرح على تبسيط قوانين الديناميكا الحرارية أو الميكانيكا الكلاسيكية لتبسيط المعادلة وتسهيل نشرها عبر الفضاء الرقمي لمنصة فضاء حِجر.`
+      : `This alternative scenario breaks down ${cleanTopic} from a ${style} perspective. It simplifies advanced thermodynamic and relativistic properties into highly digestable short-form video modules.`;
+      
+    const hashtags = isArabic
+      ? ["فيزياء", "فضاء_حجر", "عراقي", style.replace(/\s+/g, "_"), "علم_الكون"]
+      : ["physics", "hijr_physics", "astrophysics", style.toLowerCase().replace(/\s+/g, "_"), "cosmology"];
+      
+    scenarios.push({
+      title,
+      style,
+      duration,
+      hooks,
+      scriptParts,
+      subjectExplanation,
+      hashtags
+    });
+  }
+  
+  return { scenarios };
+};
+
+const cosmicViralHooks = [
+  // 1. الخطافات الصادمة والمفاجئة (Shocking & Surreal) - 20
+  { category: "shocking", ar: "تدرون لو تروحون للفضاء بدون بدلة، ما راح تنفجرون مثل الأفلام؟! السالفة أغرب بهواية!", en: "Did you know that if you go to space without a spacesuit, you won't explode like in the movies?!" },
+  { category: "shocking", ar: "أكو كوكب بالفضاء حرفياً مصنوع من الألماس! تخيلوا حجم الثروة هناك!", en: "There is a planet in space that is literally made of diamond! Imagine the wealth!" },
+  { category: "shocking", ar: "الزمن يمر أبطأ بصف الثقوب السوداء! يعني دقيقة هناك تسوى سنين هنا!", en: "Time passes slower near black holes! One minute there could be years here!" },
+  { category: "shocking", ar: "لو حطينا كوكب زحل بمي، راح يطفو وما يغرق! ترة كثافته أقل من المي!", en: "If we put Saturn in water, it would float! Its density is less than water!" },
+  { category: "shocking", ar: "الكون يتمدد بسرعة أسرع من سرعة الضوء نفسها! شلون صايرة هاي السالفة؟", en: "The universe is expanding faster than the speed of light itself! How is that possible?" },
+  { category: "shocking", ar: "كل الحديد اللي بدمنا وبجسمنا هسة، انولد بقلب نجمة ماتت قبل مليارات السنين!", en: "All the iron in our blood and body today was born inside a dying star billions of years ago!" },
+  { category: "shocking", ar: "الضوء اللي نشوفه من النجوم هسة، يمكن هاي النجمة ماتت واختفت من ملايين السنين وبس ضواها ديوصلنا!", en: "The light we see from stars today might be from stars that died millions of years ago!" },
+  { category: "shocking", ar: "لو حفرنا نفق بنص الأرض وطفرنا بيه، راح نوصل للجهة الثانية بـ 42 دقيقة بس!", en: "If we dug a tunnel through Earth and jumped in, we'd reach the other side in just 42 minutes!" },
+  { category: "shocking", ar: "أكو غيمة عملاقة بالفضاء ريحتها تشبه ريحة الفراولة والرم! تخيل الفضاء ريحته طيبة!", en: "There is a giant cloud in space that smells like strawberries and rum!" },
+  { category: "shocking", ar: "الفضاء مو فارغ مثل ما تتصور، ترة بيه طاقة مظلمة ومادة مظلمة دتدير الكون كله!", en: "Space is not empty as you think, it's dominated by dark energy and dark matter!" },
+  { category: "shocking", ar: "اليوم الواحد بكوكب الزهرة أطول من السنة مالته كلها! شلون دبرت هاي؟", en: "One day on Venus is longer than its entire year! How did that happen?" },
+  { category: "shocking", ar: "الجاذبية مو قوة سحب حقيقية! ترة هي مجرد انحناء بنسيج الزمكان مثل ما كال آينشتاين!", en: "Gravity is not a pull force! It's just a curvature in the fabric of spacetime!" },
+  { category: "shocking", ar: "أقوى مغناطيس بالكون (النجم المغناطيسي) يگدر يمسح بيانات كل كارتات الائتمان بالأرض من مسافة آلاف الكيلومترات!", en: "The strongest magnet in the universe can wipe all credit cards on Earth from thousands of miles away!" },
+  { category: "shocking", ar: "لو جمعنا كل الفراغات اللي بين ذرات أجسام البشر كلهم، راح نگدر نخليهم بداخل حبة تفاح واحدة!", en: "If we removed all empty space inside human atoms, the entire human race would fit in an apple!" },
+  { category: "shocking", ar: "البارتكلز (الجسيمات) تگدر تكون بمكانين مختلفين بنفس الوقت! أهلاً بيك بعالم الكوانتم!", en: "Particles can exist in two different places at the same time! Welcome to quantum!" },
+  { category: "shocking", ar: "بسبب الجاذبية، رأسك يكبر بالعمر أسرع من رجليك بجزء من المليار من الثانية!", en: "Due to gravity, your head ages faster than your feet by a billionth of a second!" },
+  { category: "shocking", ar: "أكو نوع من النجوم يدور حول نفسه 700 مرة بالثانية الواحدة! سرعتها تفوق الخيال!", en: "There is a type of star that rotates 700 times per second!" },
+  { category: "shocking", ar: "أبرد مكان بالكون مو بالفضاء الخارجي، ترة هو بمختبرات الفيزياء على كوكب الأرض!", en: "The coldest place in the universe is actually in physics labs on Earth!" },
+  { category: "shocking", ar: "نظامنا الشمسي يستغرق 230 مليون سنة حتى يكمل دورة واحدة حول مركز المجرة!", en: "Our solar system takes 230 million years to complete one orbit around the galactic center!" },
+  { category: "shocking", ar: "الفوتون (جسيم الضوء) يستغرق 40 ألف سنة حتى يوصل من مركز الشمس لسطحها، وبس 8 دقائق ليوصل للأرض!", en: "A photon takes 40,000 years to travel from the Sun's core to its surface, but only 8 minutes to Earth!" },
+
+  // 2. الأسئلة الغامضة والمرعبة (Mysterious & Scary) - 20
+  { category: "mysterious", ar: "شنو راح يصير لو انهار نسيج الزمكان فجأة؟ هل نختفي بلحظة؟", en: "What happens if the fabric of spacetime collapses suddenly? Do we vanish in an instant?" },
+  { category: "mysterious", ar: "هل الكون مالتنا حقيقي لو مجرد هولوغرام ثلاثي الأبعاد ديتعرض على شاشة كونيّة؟", en: "Is our universe real or just a 3D hologram projected on a cosmic screen?" },
+  { category: "mysterious", ar: "وين راحت كل المادة المضادة (Antimatter) اللي انولدت وية الانفجار العظيم؟ ليش بس احنا موجودين؟", en: "Where did all the antimatter go after the Big Bang? Why do we exist?" },
+  { category: "mysterious", ar: "ماذا لو سقطت بداخل ثقب أسود؟ هل راح تموت فوراً لو راح تطلع بكون ثاني؟", en: "What if you fell into a black hole? Would you die or emerge in a parallel universe?" },
+  { category: "mysterious", ar: "هل أكو أكوان متوازية دتعيش بيها نسخ ثانية منك دتاخذ قرارات مختلفة تماماً؟", en: "Are there parallel universes where other copies of you are making different choices?" },
+  { category: "mysterious", ar: "لو الكون ديتمدد باستمرار، شنو اللي موجود خارج حدود هذا التمدد؟ العدم المطلق؟", en: "If the universe is expanding, what lies beyond the boundary of expansion?" },
+  { category: "mysterious", ar: "ليش سرعة الضوء ثابتة وماكو أي شي بالكون يگدر يتجاوزها؟ شنو السر المخبأ هنا؟", en: "Why is the speed of light constant and absolute? What is the hidden barrier?" },
+  { category: "mysterious", ar: "هل الجاذبية دتتسرب من أبعاد تانية مخفية؟ ليش هي أضعف قوة بالطبيعة؟", en: "Is gravity leaking from other hidden dimensions? Why is it the weakest force?" },
+  { category: "mysterious", ar: "شنو اللي جان موجود قبل الانفجار العظيم؟ هل الزمن جان شغال لو جان متوقف؟", en: "What existed before the Big Bang? Was time even running or was it stopped?" },
+  { category: "mysterious", ar: "مفارقة فيرمي المرعبة: إذا جان الكون مليان كواكب صالحة للحياة، لعد وينهم الفضائيين؟ ليش هدوء تام؟", en: "The Fermi Paradox: If space is full of habitable planets, where is everyone?" },
+  { category: "mysterious", ar: "هل الثقوب السوداء هي بوابات لثقوب بيضاء دتقذف مادة بجهة ثانية من الكون؟", en: "Are black holes portals to white holes spewing matter on the other side?" },
+  { category: "mysterious", ar: "شنو هي الطاقة المظلمة اللي دتدفع المجرات بعيد عن بعضها وتجبر الكون يتمدد للنهاية؟", en: "What is dark energy that is pushing galaxies apart and tearing the universe?" },
+  { category: "mysterious", ar: "لو طفينا الشمس هسة، شلون راح نعرف وراها بـ 8 دقائق؟ هل الجاذبية هم راح تختفي بلحظتها؟", en: "If we turn off the sun, how will we know after 8 minutes? Will gravity vanish instantly too?" },
+  { category: "mysterious", ar: "المادة العادية اللي تسوي النجوم والكواكب واجسامنا تشكل بس 5% من الكون! الـ 95% الباقية شنو؟", en: "Normal matter is only 5% of the universe! What is the remaining 95%?" },
+  { category: "mysterious", ar: "هل الزمن حقيقي لو هو مجرد خدعة ديسويها عقلنا حتى يرتب الأحداث؟", en: "Is time real or just an illusion constructed by our brains to order events?" },
+  { category: "mysterious", ar: "شنو راح يصير لو اصطدمت مجرتنا درب التبانة بمجرة أندروميدا؟ هل راح تتدمر الأرض؟", en: "What happens when Milky Way collides with Andromeda? Will Earth be destroyed?" },
+  { category: "mysterious", ar: "هل تگدر الآلات تسافر عبر الزمن للمستقبل؟ الفيزياء تكول اي، بس للماضي السالفة معقدة!", en: "Can we travel to the future? Physics says yes, but the past is complicated!" },
+  { category: "mysterious", ar: "لو الذرة معظمها فراغ، ليش ما نكدر نعبر ايدينا من خلال الحايط؟ شنو الي ديمنعنا؟", en: "If atoms are mostly empty space, why can't we push our hands through walls?" },
+  { category: "mysterious", ar: "ماذا لو الكون مالتنا عبارة عن فقاعة بداخل أكوان فقاعية لا نهائية؟", en: "What if our universe is just a bubble inside an infinite sea of bubbles?" },
+  { category: "mysterious", ar: "هل الوعي مالتنا مرتبط بميكانيكا الكم؟ هل احنا اللي دنسوي الواقع بمجرد مراقبته؟", en: "Is consciousness linked to quantum mechanics? Do we create reality by observing it?" },
+
+  // 3. مفاهيم ومغالطات شائعة (Myths Debunked) - 20
+  { category: "myths", ar: "عبالكم الفضاء الخارجي مابه جاذبية؟ ترة رواد الفضاء ديوقعون باستمرار وهاي الجاذبية كاملة هناك!", en: "Think space has zero gravity? Astronauts are actually in constant freefall!" },
+  { category: "myths", ar: "كثير ناس عبالهم الصيف يصير لأن الأرض قريبة من الشمس! ترة السالفة هي ميلان محور الأرض بس!", en: "Think summer happens because Earth is closer to the sun? It's all about axial tilt!" },
+  { category: "myths", ar: "الجانب المظلم من القمر مو مظلم طول الوقت! ترة يوصله ضوء شمس كامل بس احنا ما نشوفه!", en: "The dark side of the moon isn't always dark! It gets full sunlight too!" },
+  { category: "myths", ar: "عبالكم الصوت ما ينتقل بالفضاء نهائياً؟ بأماكن معينة بيها غازات كثيفة نگدر نسمع أصوات مرعبة!", en: "Think space is completely silent? In dense gas clouds, sound can travel!" },
+  { category: "myths", ar: "مو كل الثقوب السوداء ديدان عملاقة تلتهم كل شي! لو بدلنا الشمس بثقب أسود بوزنها، الأرض ما راح تنشفط!", en: "Black holes don't suck everything! If we replaced the sun with an equal-mass black hole, Earth wouldn't get sucked in!" },
+  { category: "myths", ar: "عبالكم النجوم تلمع لأنها دتطفي وتشتغل؟ ترة هذا مجرد تشويه بسبب الغلاف الجوي للأرض!", en: "Do stars twinkle because they blink? No, it's just atmospheric distortion!" },
+  { category: "myths", ar: "منو گال آينشتاين رسب بالرياضيات وهو صغير؟ ترة هاي كذبة مشهورة وهو جان عبقري من صغره!", en: "Who said Einstein failed math? That's a myth, he was a genius early on!" },
+  { category: "myths", ar: "اللون الحقيقي للشمس مو أصفر! ترة لونها أبيض ناصع والغلاف الجوي هو الي يخليها تظهر صفراء!", en: "The Sun isn't yellow! It's pure white, our atmosphere filters it!" },
+  { category: "myths", ar: "عبالكم الزجاج سائل شديد اللزوجة ديسيل ببطء؟ ترة هو صلب عشوائي التركيب الذري!", en: "Is glass a slow-flowing liquid? No, it's an amorphous solid!" },
+  { category: "myths", ar: "مو كل المعادن تنجذب للمغناطيس! النحاس والألمنيوم مابيهم أي ردة فعل للمغناطيس العادي!", en: "Not all metals are magnetic! Copper and aluminum don't react to magnets!" },
+  { category: "myths", ar: "سرعة الضوء مو دائماً 300 ألف كم بالثانية! بداخل المي والزجاج تبطأ بشكل كبير جداً!", en: "The speed of light isn't always 300,000 km/s! It slows down inside water and glass!" },
+  { category: "myths", ar: "البرق يگدر يضرب نفس المكان مرتين وتلاثة وحتى مية مرة! اسألوا ناطحات السحاب!", en: "Lightning can strike the same place twice! Just ask skyscrapers!" },
+  { category: "myths", ar: "عبالكم وزنكم ثابت بكل مكان؟ ترة لو صعدتوا على قمة جبل إفرست وزنكم راح يقل شوية!", en: "Think your weight is constant? On Mount Everest, you weigh slightly less!" },
+  { category: "myths", ar: "الانفجار العظيم مو انفجار صار بنقطة بالفضاء! ترة هو تمدد للفضاء نفسه بكل مكان وزمان!", en: "The Big Bang wasn't an explosion in space! It was the expansion of space itself!" },
+  { category: "myths", ar: "تلسكوب هابل ما يقرب الصور مثل الكاميرا المجهرية، ترة هو بس يجمع ضوء هواية من مسافات بعيدة!", en: "Telescopes don't just zoom; they gather massive amounts of light!" },
+  { category: "myths", ar: "الظلام مو عكس الضوء، ترة الظلام هو الحالة الطبيعية للكون والضوء هو الدخيل المستمر!", en: "Darkness isn't the opposite of light; it's the natural state of the universe!" },
+  { category: "myths", ar: "عبالكم النيزك يوصل حار ويحترق الأرض؟ أغلب النيازك الصغيرة توصل باردة ومثلجة للأرض!", en: "Do meteors hit the ground burning hot? Most small ones actually land freezing cold!" },
+  { category: "myths", ar: "الذرة مو دائرية مثل النظام الشمسي الصغير! ترة هي عبارة عن غيمة احتمالية معقدة للبارتكلز!", en: "Atoms don't look like tiny solar systems; they are complex probability clouds!" },
+  { category: "myths", ar: "الجاذبية مو أسرع شي بالكون، ترة موجات الجاذبية تمشي بسرعة الضوء بالتمام والكمال!", en: "Gravity isn't instant; gravitational waves travel exactly at the speed of light!" },
+  { category: "myths", ar: "عبالكم المي يغلي بس بالحرارة؟ ترة بالضغط المنخفض يغلي المي البارد بدرجة حرارة الغرفة!", en: "Does water only boil with heat? In low pressure, cold water boils at room temperature!" },
+
+  // 4. تحديات ومفارقات فيزيائية (Paradoxes) - 20
+  { category: "paradoxes", ar: "مفارقة الجد المرعبة: لو سافرت للماضي وقتلت جدك قبل لا يتزوج، شلون انت انولدت هسة؟", en: "Grandfather Paradox: If you travel back and kill your grandfather, how do you exist?" },
+  { category: "paradoxes", ar: "مفارقة التوأم لآينشتاين: لو واحد سافر للفضاء بسرعة الضوء وأخوه بقى بالأرض، من يرجع يلكه أخوه شايب وهو بعده شاب!", en: "Twin Paradox: One twin travels at light speed, returns to find his brother aged!" },
+  { category: "paradoxes", ar: "مفارقة قطة شرودنجر الشهيرة: شلون الكوانتم يگول القطة تگدر تكون ميتة وعايشة بنفس الوقت لحد ما نفتح الصندوق؟", en: "Schrödinger's Cat: How can a cat be both alive and dead until observed?" },
+  { category: "paradoxes", ar: "مفارقة أولبرز: إذا الكون لا نهائي ومليان نجوم بكل مكان، ليش السما بالليل سودة ومو مضوية بالكامل؟", en: "Olbers' Paradox: If the universe is infinite and full of stars, why is the night sky dark?" },
+  { category: "paradoxes", ar: "مفارقة السفينة إيغيس: لو غيرنا كل خشبة بسفينة وحدة وحدة، هل بقت نفس السفينة لو صارت وحدة جديدة؟", en: "Ship of Theseus: If you replace every wooden plank on a ship, is it still the same ship?" },
+  { category: "paradoxes", ar: "مفارقة المعلومات للثقوب السوداء: وين تروح معلومات المادة اللي تدخل الثقب الأسود؟ هل تختفي للأبد؟", en: "Black Hole Information Paradox: Where does information go when swallowed?" },
+  { category: "paradoxes", ar: "مفارقة المصعد لآينشتاين: شلون تعجز تفرق بين جاذبية الأرض وبين تسارع مصعد بالفضاء الخارجي؟", en: "Einstein's Elevator: Why can't you distinguish between gravity and acceleration?" },
+  { category: "paradoxes", ar: "مفارقة السلحفاة وأخيل: شلون الرياضي السريع عاجز يسبق السلحفاة لو انطيناها تقدم بسيط بالبداية؟", en: "Zeno's Paradox: How can a fast runner never overtake a tortoise with a head start?" },
+  { category: "paradoxes", ar: "مفارقة التشابك الكمي: شلون جسيمين يتواصلون فوراً لو جانوا بجهتين مختلفتين من الكون؟ أسرع من الضوء؟", en: "Spooky Action Paradox: How can entangled particles communicate instantly across galaxies?" },
+  { category: "paradoxes", ar: "مفارقة العطلة الزمنية: لو بنينا آلة زمن، ليش ما شفنا أي مسافر عبر الزمن جاي من المستقبل يزورنا هسة؟", en: "Time Travel Paradox: If time travel is possible, why haven't we met tourists from the future?" },
+  { category: "paradoxes", ar: "مفارقة رصيف القطار الكمي: شلون القطار يگول الطول مال الرصيف يختلف حسب سرعته؟ النسبيات تدوخ!", en: "Ladder Paradox: How can a ladder fit in a garage shorter than itself using relativity?" },
+  { category: "paradoxes", ar: "مفارقة غاز ماكسويل الذكي: شلون شي صغير يگدر يفصل الجزيئات الحارة عن الباردة بدون ما يصرف طاقة؟", en: "Maxwell's Demon: How can a tiny entity violate the second law of thermodynamics?" },
+  { category: "paradoxes", ar: "مفارقة بانتام لآينشتاين: هل الله يلعب النرد بالكون؟ ليش ميكانيكا الكم مبنية على الاحتمالات الصرفة؟", en: "Does God play dice with the universe? The quantum probability debate!" },
+  { category: "paradoxes", ar: "مفارقة سهم زينون: السهم الطائر بكل لحظة زمنية هو واقف بمكانه، لعد شلون يتحرك ويطير؟", en: "Arrow Paradox: At any instant, a flying arrow is at rest, so how does it move?" },
+  { category: "paradoxes", ar: "مفارقة الكتلة اللانهائية: ليش كل ما نزيد سرعة جسم، كتلته تزيد لحد ما تحتاج طاقة لانهائية لتوصل لسرعة الضوء?", en: "Relativistic Mass Paradox: Why does an object require infinite energy to reach light speed?" },
+  { category: "paradoxes", ar: "مفارقة الحرارة الكونية: لو الكون راح يوصل للموت الحراري ويتساوى كل شي، ليش الكون مامات لحد هسة؟", en: "Heat Death Paradox: If the universe is heading to equilibrium, why hasn't it happened yet?" },
+  { category: "paradoxes", ar: "مفارقة الجاذبية النيوتنية: شلون الجاذبية تسحب الكواكب بلحظتها وبدون أي تأخير زمني؟ آينشتاين حلها بالنسيبية!", en: "Newtonian Gravity Speed Paradox: Einstein corrected the speed of gravitational propagation." },
+  { category: "paradoxes", ar: "مفارقة كهرومغناطيسية الشحنة الساقطة: شحنة مستقرة بالأرض دتتحرك بالنسبة لشخص بالقطار، منو بيهم راح يشوف إشعاع؟", en: "Radiation Paradox: Does an accelerating charge radiate from all reference frames?" },
+  { category: "paradoxes", ar: "مفارقة الكثافة اللانهائية: شلون الثقب الأسود بنقطة وحدة (تفرد) يجمع كتلة ملايين الشموس بكثافة لانهائية؟", en: "Singularity Paradox: Infinite density in zero volume?" },
+  { category: "paradoxes", ar: "مفارقة الغلاف الجوي: إذا الجاذبية تسحب الغلاف الجوي للأرض، ليش الفضاء الخارجي ميسحبه بالكامل ويفرغ الكوكب؟", en: "Atmospheric Paradox: Why doesn't the vacuum of space suck away our atmosphere?" },
+
+  // 5. شطحات آينشتاين والكم (Quantum & Relativity) - 20
+  { category: "quantum", ar: "التشابك الكمي يثبت أن الجسيمات مرتبطة ببعضها حتى لو جان بينها ملايين السنين الضوئية! آينشتاين سماها السحر!", en: "Quantum Entanglement links particles instantly across light years!" },
+  { category: "quantum", ar: "الكون مالتنا بالصغر يتصرف مثل الأشباح! الجسيم يعبر الحواجز الصلبة عبالك جني! نفق الكم!", en: "Quantum Tunneling allows particles to pass through solid barriers like ghosts!" },
+  { category: "quantum", ar: "لو زادت سرعتك، طولك راح يقصر بالنسبة للناس الثابتة! انكماش الأطوال حقيقة فيزيائية!", en: "At high speeds, your length contracts relative to stationary observers!" },
+  { category: "quantum", ar: "الضوء يتصرف كـ موجة وكـ جسيم بنفس الوقت! التجربة الأشهر بالفيزياء غيرت تفكير البشر!", en: "Wave-Particle Duality: Light acts as both wave and particle!" },
+  { category: "quantum", ar: "مبدأ الريبة لهايزنبرغ: مستحيل تحدد مكان وسرعة جسيم كوانتمي بدقة بنفس الوقت! الكون غامض بطبعه!", en: "Heisenberg's Uncertainty: You can't measure position and velocity perfectly at once!" },
+  { category: "quantum", ar: "الجاذبية تبطئ الزمن! الساعات بقمة برج دبي تمشي أسرع من الساعات اللي بالشارع تحت!", en: "Time runs slower on Earth's surface compared to high altitudes!" },
+  { category: "quantum", ar: "الكون مالتنا محكوم بالاحتمالات بالصغر! ماكو شي مؤكد 100% لحد ما نقيسه!", en: "At the quantum level, everything is probability until measured!" },
+  { category: "quantum", ar: "آينشتاين أثبت أن المادة هي مجرد طاقة مكثفة! معادلة الطاقة الشهيرة غيرت تاريخ البشرية!", en: "Einstein proved matter is just highly condensed energy (E=mc²)!" },
+  { category: "quantum", ar: "لو مشينا بسرعة الضوء، الزمن راح يتوقف بالنسبة النا بالكامل! مراح نكبر بالعمر!", en: "If we travel at the speed of light, time stops completely for us!" },
+  { category: "quantum", ar: "الكومبيوترات الكمومية دتستخدم تراكب الحالات الكوانتمية لتسوي حسابات تاخذ آلاف السنين بثواني معدودة!", en: "Quantum computers use superposition to perform centuries of calculations in seconds!" },
+  { category: "quantum", ar: "أكو طاقة تطلع من العدم بالفضاء وترجع تختفي! التقلبات الكمومية للفراغ تصنع جسيمات افتراضية!", en: "Quantum fluctuations constantly create virtual particles out of nothing!" },
+  { category: "quantum", ar: "الجاذبية القوية تگدر تحني الضوء نفسه! الثقوب السوداء تسوي عدسات جاذبية تشوه صور المجرات!", en: "Gravitational lensing bends light around massive cosmic structures!" },
+  { category: "quantum", ar: "تأثير المراقب الكمي: الإلكترونات تغير سلوكها بمجرد ما يعرفون إننا د نراقبها! هل تفهمنا الذرات؟", en: "Observer Effect: Particles change behavior when being watched!" },
+  { category: "quantum", ar: "سرعة الإفلات من الثقب الأسود تتجاوز سرعة الضوء، وهاي هي السالفة ليش حتى الضوء مينفد منه!", en: "Escape velocity of a black hole exceeds light speed, trapping everything!" },
+  { category: "quantum", ar: "الكون مالتنا متصل ببعضه بـ أوتار مهتزة متناهية الصغر! نظرية الأوتار الفائقة تفتح أبعاد جديدة!", en: "Superstring theory suggests the universe is built of tiny vibrating strings!" },
+  { category: "quantum", ar: "آينشتاين رفض ميكانيكا الكم لفترة طويلة وكال: الله لا يلعب النرد بالكون! بس التجارب أثبتت العكس!", en: "Einstein famously rejected quantum indeterminacy, but experiments proved it!" },
+  { category: "quantum", ar: "الانزياح الأحمر للضوء يثبت أن كل المجرات دتبتعد عنا بسرعة فائقة، والكون ديوسع روحه!", en: "Redshift of light proves galaxies are rushing away, expanding our universe!" },
+  { category: "quantum", ar: "لو دمجنا ثقبين أسودين، راح تطلع اهتزازات بنسيج الكون نسميها موجات الجاذبية!", en: "Colliding black holes create gravitational waves that ripple through spacetime!" },
+  { category: "quantum", ar: "مبدأ الاستبعاد لباولي يمنع الإلكترونات من الانهيار لمركز النواة، وبسببه كل المواد صلبة وما نمر من بعضنا!", en: "Pauli Exclusion Principle keeps atoms stable, preventing solids from collapsing!" },
+  { category: "quantum", ar: "سقوطك بالثقب الأسود يحولك لـ خيوط طويلة مثل الاسباجيتي بسبب فارق الجاذبية بين راسك ورجليك!", en: "Spaghettification stretches your body into a single-atom wide noodle inside black holes!" }
+];

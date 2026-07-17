@@ -3206,18 +3206,20 @@ app.delete("/api/user/files/:id", (req, res) => {
 
 // Lazy-initialized Gemini Client to prevent crash on startup if GEMINI_API_KEY is missing
 let aiClient: GoogleGenAI | null = null;
+let lastApiKey: string | null = null;
 
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY environment variable is required. Please set it in Settings > Secrets.");
   }
-  if (!aiClient) {
+  if (!aiClient || lastApiKey !== apiKey) {
+    lastApiKey = apiKey;
     aiClient = new GoogleGenAI({
-      apiKey,
+      apiKey: apiKey,
       httpOptions: {
         headers: {
-          'User-Agent': 'aistudio-build',
+          'User-Agent': 'aistudio-build'
         }
       }
     });
@@ -3566,6 +3568,74 @@ function generateFallbackCreatorIdeas(topic: string, style: string, duration: nu
   }
 }
 
+function generateFallbackAlternativeScenarios(topic: string, isArabic: boolean) {
+  const cleanTopic = topic.trim();
+  const styles = isArabic 
+    ? ["ملحمي وسينمائي", "سريع ومثير", "حقائق خاطفة", "كوميدي وبسيط", "أكاديمي عميق"]
+    : ["Epic Cinematic", "Fast & Mind-blowing", "Quick Facts", "Relatable Humorous", "Deep Academic"];
+    
+  const durations = ["60", "30", "15", "45", "90"];
+  
+  const scenarios = [];
+  for (let s = 0; s < 5; s++) {
+    const style = styles[s];
+    const duration = durations[s];
+    const title = isArabic 
+      ? `السيناريو البديل #${s + 1}: سر ${cleanTopic} بأسلوب ${style}!`
+      : `Alternative Scenario #${s + 1}: ${cleanTopic} (${style} Style)`;
+      
+    const hooks = isArabic ? [
+      `🚨 السيناريو #${s + 1}: تخيل لو سالفة ${cleanTopic} طلعت حقيقية بالكامل؟!`,
+      `🌌 بأسلوب ${style}: ليش كل اللي تعرفه عن ${cleanTopic} ممكن يكون غلط؟!`,
+      `🤔 سؤال غريب: شلون الفيزياء دتتحكم بـ ${cleanTopic} وتغير عالمنا اليوم؟`
+    ] : [
+      `🚨 Scenario #${s + 1}: What if everything you knew about ${cleanTopic} was wrong?`,
+      `🌌 In a ${style} vibe: Here is the raw truth about ${cleanTopic}!`,
+      `🤔 Mind-bending question: How does physics shape ${cleanTopic} every second?`
+    ];
+    
+    const partsCount = s === 2 ? 2 : s === 1 ? 3 : 4;
+    const scriptParts = [];
+    const interval = Math.floor(parseInt(duration) / partsCount);
+    
+    for (let i = 0; i < partsCount; i++) {
+      const start = i * interval;
+      const end = i === partsCount - 1 ? parseInt(duration) : (i + 1) * interval;
+      const timecode = `0:${String(start).padStart(2, '0')} - 0:${String(end).padStart(2, '0')}`;
+      
+      const narration = isArabic 
+        ? `[السيناريو ${style}] - هسة يا رفاق الكرام، خلونا نركز بالجزء رقم ${i + 1} من سالفتنا عن ${cleanTopic}. ترة الموضوع يحتاج صفنة حقيقية ومتابعة دقيقة!`
+        : `[${style} Style] - Now explorers, let's focus on part ${i + 1} of our journey into ${cleanTopic}. Spacetime is bending!`;
+        
+      const visual = isArabic 
+        ? `محاكاة بصرية تفاعلية رقم ${i + 1} توضح المبدأ الفيزيائي العظيم`
+        : `Interactive 3D simulated visualization ${i + 1} showcasing the core astrophysical principle`;
+        
+      scriptParts.push({ timecode, narration, visual });
+    }
+    
+    const subjectExplanation = isArabic
+      ? `هذا السيناريو البديل يركز على المفهوم العلمي لـ ${cleanTopic} من منظور ${style}. يعتمد الشرح على تبسيط قوانين الديناميكا الحرارية أو الميكانيكا الكلاسيكية لتبسيط المعادلة وتسهيل نشرها عبر الفضاء الرقمي لمنصة فضاء حِجر.`
+      : `This alternative scenario breaks down ${cleanTopic} from a ${style} perspective. It simplifies advanced thermodynamic and relativistic properties into highly digestable short-form video modules.`;
+      
+    const hashtags = isArabic
+      ? ["فيزياء", "فضاء_حجر", "عراقي", style.replace(/\s+/g, "_"), "علم_الكون"]
+      : ["physics", "hijr_physics", "astrophysics", style.toLowerCase().replace(/\s+/g, "_"), "cosmology"];
+      
+    scenarios.push({
+      title,
+      style,
+      duration,
+      hooks,
+      scriptParts,
+      subjectExplanation,
+      hashtags
+    });
+  }
+  
+  return { scenarios };
+}
+
 function generateFallbackQuiz(title: string, isArabic: boolean) {
   const cleanTitle = title.trim();
   
@@ -3812,6 +3882,129 @@ Return the result as a JSON object matching the requested schema.`;
   }
 });
 
+// Endpoint: Suggest 5 Alternative Scenarios & Video outlines on the same topic
+app.post("/api/creator/alternative-scenarios", async (req, res) => {
+  const { topic, lang } = req.body;
+
+  if (!topic) {
+    return res.status(400).json({ error: "Missing required field: topic" });
+  }
+
+  const isArabic = lang === "ar";
+  const isKurdishBa = lang === "ku_ba";
+  const isKurdishSo = lang === "ku_so";
+
+  try {
+    const ai = getGeminiClient();
+
+    let prompt = "";
+    if (isArabic) {
+      prompt = `أنت كاتب سيناريوهات محترف وخبير في تبسيط مفاهيم الفيزياء لوسائل التواصل الاجتماعي بأسلوب تفاعلي وجذاب جداً بالعامية العراقية المميزة.
+قم بإنشاء خمسة (5) سيناريوهات ومخططات فيديو بديلة مميزة ومختلفة تماماً عن بعضها البعض حول موضوع: "${topic}".
+يجب أن يكون كل سيناريو بأسلوب مختلف (مثل: أسلوب ملحمي، أسلوب فكاهي، أسلوب حقائق خاطفة، أسلوب مذهل ومثير، أسلوب أكاديمي ومبسط)، وبمدد زمنية متفاوتة (مثلاً 30 ثانية، 45 ثانية، 60 ثانية).
+يجب كتابة نصوص المخططات والتعليقات الصوتية الزمنية والخطافات بالكامل باللغة العربية (وبلهجة عراقية محببة وودية للغاية لتبسيط المفهوم لجمهور فضاء حِجر).
+
+يرجى تقديم النتيجة بتنسيق JSON يحتوي على حقل "scenarios" وهو مصفوفة تضم 5 كائنات، كل كائن له المواصفات التالية:
+1. title: عنوان بديل وجذاب للمقطع بالعامية العراقية.
+2. style: الأسلوب أو الطابع البصري والسلوكي للسيناريو.
+3. duration: المدة الزمنية التقريبية بالثواني (مثلاً "15" أو "30" أو "45" أو "60" أو "90").
+4. hooks: مصفوفة من 3 خطافات لزيادة التفاعل وبدء الفيديو.
+5. scriptParts: مصفوفة من الأجزاء الزمنية، كل جزء يحتوي على:
+   - timecode: التوقيت الزمني (مثال "0:00 - 0:10")
+   - narration: نص التعليق الصوتي الزمني الدقيق بالعامية العراقية الودية.
+   - visual: لقطة الـ B-roll أو التوجيه البصري المصاحب.
+6. subjectExplanation: شرح علمي مبسط ومكثف للمفهوم الكوني في هذا السيناريو بلهجة عراقية وفصحى سهلة.
+7. hashtags: مصفوفة من 5 هاشتاجات مناسبة للانتشار باللغة العربية والعراقية.`;
+    } else if (isKurdishBa || isKurdishSo) {
+      const dialectName = isKurdishBa ? "Kurdish Badini (کوردیا بادینی)" : "Kurdish Sorani (کوردیی سۆرانی)";
+      prompt = `You are a professional social media scriptwriter and physics educator.
+Create exactly five (5) alternative video scenarios/outlines about: "${topic}".
+Each scenario should have a different style (e.g., Epic Cinematic, Fast & Mind-blowing, Quick Facts, Relatable Humorous, Deep Academic) and duration.
+You MUST write all fields and text in ${dialectName} using the Kurdish alphabet/script.
+
+Please return a JSON object with a single "scenarios" array field containing exactly 5 objects. Each object should have:
+1. title: Alternative video title in Kurdish.
+2. style: The style of the video in Kurdish.
+3. duration: Approximate duration in seconds (e.g. "30").
+4. hooks: 3 hooks in Kurdish.
+5. scriptParts: Array of objects with:
+   - timecode: (e.g., "0:00 - 0:10")
+   - narration: voiceover script in Kurdish.
+   - visual: visual description in Kurdish.
+6. subjectExplanation: Brief scientific explanation in Kurdish.
+7. hashtags: 5 hashtags in Kurdish.`;
+    } else {
+      prompt = `You are an expert social media scriptwriter and physics educator.
+Create exactly five (5) alternative video scenarios/outlines about: "${topic}".
+Each scenario should have a different style (e.g., Epic Cinematic, Fast & Mind-blowing, Quick Facts, Relatable Humorous, Deep Academic) and duration.
+
+Please return a JSON object with a single "scenarios" array field containing exactly 5 objects. Each object should have:
+1. title: Alternative video title.
+2. style: Style name (e.g., Epic, Humorous, etc.).
+3. duration: Approximate duration in seconds (e.g. "30").
+4. hooks: 3 hooks.
+5. scriptParts: Array of objects with:
+   - timecode: (e.g., "0:00 - 0:10")
+   - narration: voiceover script.
+   - visual: visual description/B-roll.
+6. subjectExplanation: Brief scientific explanation.
+7. hashtags: 5 hashtags.`;
+    }
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash",
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            scenarios: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING },
+                  style: { type: Type.STRING },
+                  duration: { type: Type.STRING },
+                  hooks: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  scriptParts: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        timecode: { type: Type.STRING },
+                        narration: { type: Type.STRING },
+                        visual: { type: Type.STRING }
+                      },
+                      required: ["timecode", "narration", "visual"]
+                    }
+                  },
+                  subjectExplanation: { type: Type.STRING },
+                  hashtags: { type: Type.ARRAY, items: { type: Type.STRING } }
+                },
+                required: ["title", "style", "duration", "hooks", "scriptParts", "subjectExplanation", "hashtags"]
+              }
+            }
+          },
+          required: ["scenarios"]
+        }
+      }
+    });
+
+    if (!response.text) {
+      throw new Error("No response from Gemini API.");
+    }
+
+    const result = JSON.parse(response.text.trim());
+    return res.json(result);
+  } catch (error: any) {
+    console.warn("Alternative scenarios Gemini error, falling back:", error);
+    const fallback = generateFallbackAlternativeScenarios(topic, isArabic);
+    return res.json(fallback);
+  }
+});
+
 // Endpoint: B-Roll Visual Scene Render / Detailed instructions & Midjourney Prompt generator
 app.post("/api/creator/broll-render", async (req, res) => {
   const { prompt: rawPrompt, lang } = req.body;
@@ -3901,6 +4094,93 @@ Return the result as a JSON object matching the requested schema.`;
       lightingColor,
       fxDetails,
       suggestedVideoSource
+    });
+  }
+});
+
+// Endpoint: AI Card & Creator Graphic Design Generator
+app.post("/api/creator/generate-design-card", async (req, res) => {
+  const { text, lang } = req.body;
+
+  if (!text) {
+    return res.status(400).json({ error: "Missing required field: text" });
+  }
+
+  const isArabic = lang === "ar" || !lang;
+
+  try {
+    const ai = getGeminiClient();
+
+    let sysPrompt = "";
+    if (isArabic) {
+      sysPrompt = `أنت مصمم فني ومولد موجهات صور ومحرر محتوى مبدع ومحترف لشبكات التواصل الاجتماعي.
+قم بتحليل النص التالي المقدم من المبدع: "${text}".
+
+المطلوب منك:
+1. صياغة موجه توليد صور باللغة الإنجليزية (imagePrompt) فائق الدقة، دراماتيكي، مهيب، ومثير للاهتمام والفضول لجذب المشاهدين تماماً. يجب أن يصف لوحة فنية أو مشهداً سينمائياً فخماً يعبر عن فكرة النص (مثلاً: لو كان النص عن الجاذبية الكونية، يصف نسيج الزمكان مع ثقب أسود متوهج نيون وغبار فلكي سينمائي، وإذا كان عن قرارات حكام التاريخ يصف ملكاً مهيباً قديماً يفكر في قاعة مظلمة دافئة الإضاءة). يجب أن يكون الموجه بالإنجليزية دائماً لكي تفهمه محركات التوليد.
+2. تقسيم وتنسيق النص المكتوب إلى أسطر قصيرة وفخمة وجاذبة للغاية (suggestedLines) تناسب فيديوهات قصيرة (Shorts / Reels / TikTok):
+   - السطر الأول: عنوان مشوق جداً ومثير للاهتمام (مثل: "سر كوني غامض"، "قرارات تاريخية مرعبة"، "أغرب قانون فيزيائي").
+   - السطور التالية: توضيح الفكرة بكلمات منسقة بأسلوب أدبي وعلمي فخم يجذب المتابعين، وكل سطر يحتوي على فكرة قصيرة ومستقلة.
+   - لا تزد عن 4 أسطر إجمالاً.
+3. اقتراح ثيم خلفية مناسب (suggestedBgColor) من الخيارات الثلاثة التالية: "dark" (خلفية سوداء بالكامل) أو "rose-pink" (خلفية وردية ناعمة فلكية مائلة للبياض) أو "white" (خلفية بيضاء نقية).
+
+أرجع النتيجة ككائن JSON مطابق للمخطط المطلوب.`;
+    } else {
+      sysPrompt = `You are a professional visual art director, content creator, and social media designer.
+Analyze the following text input from the creator: "${text}".
+
+Please generate:
+1. imagePrompt: A highly optimized, cinematic, dramatic, and eye-catching English image generation prompt representing the core concept of the text. It should describe a masterpiece digital art or movie scene (e.g., if about time dilation, describe a sleek clock warping through a glowing wormhole with neon particle streams; if about history, a powerful medieval king in a dimly lit war room).
+2. suggestedLines: Format and split the text into a list of highly punchy, dramatic, short lines optimized for vertical short-form video cards (Shorts/Reels/TikTok):
+   - Line 1: A very suspenseful, engaging title.
+   - Subsequent Lines: Clear, elegant explanations of the topic, kept very short and dramatic.
+   - Limit to a maximum of 4 lines.
+3. suggestedBgColor: Recommend a background color preset, either "dark" (pure black), "rose-pink" (gentle cosmic pinkish off-white), or "white" (clean white).
+
+Return the result as a JSON object matching the requested schema.`;
+    }
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3.5-flash",
+      contents: sysPrompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            imagePrompt: { type: Type.STRING, description: "Detailed cinematic English image prompt" },
+            suggestedLines: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+              description: "List of formatted lines for the design card, maximum 4 lines"
+            },
+            suggestedBgColor: { type: Type.STRING, description: "Either 'dark', 'rose-pink', or 'white'" }
+          },
+          required: ["imagePrompt", "suggestedLines", "suggestedBgColor"]
+        }
+      }
+    });
+
+    if (!response.text) {
+      throw new Error("No response from Gemini.");
+    }
+
+    const result = JSON.parse(response.text.trim());
+    return res.json(result);
+  } catch (err: any) {
+    console.warn("Design card generation failed, using high-quality offline fallbacks:", err.message || err);
+    
+    // Clean split lines as a basic fallback
+    const rawLines = text.split("\n").map((l: string) => l.trim()).filter((l: string) => l.length > 0);
+    const suggestedLines = rawLines.length > 0 ? rawLines.slice(0, 4) : [
+      isArabic ? "أسرار الكون الغامضة" : "Mysterious Secrets of Space",
+      text.substring(0, 80)
+    ];
+
+    return res.json({
+      imagePrompt: `Cinematic dramatic 3d render of ${text.substring(0, 50)}, cosmic atmosphere, highly detailed, dramatic lighting, 8k, digital masterpiece`,
+      suggestedLines,
+      suggestedBgColor: "dark"
     });
   }
 });
@@ -4085,6 +4365,223 @@ app.post("/api/chat-assistant", async (req, res) => {
       .replace(/\s+/g, " ")
       .trim();
 
+    // 🌟 Check scientific/physics QA database FIRST so specific questions are always answered scientifically
+    // instead of being hijacked by general greeting or course/channel regexes!
+    if (englishMode) {
+      const queryWords = cleanQuery.split(/\s+/).filter(w => w.length > 2 && !["what", "how", "why", "who", "where", "when", "the", "and", "for", "with", "about"].includes(w));
+      if (queryWords.length > 0) {
+        let bestItem: any = null;
+        let highestScore = 0;
+        
+        for (const item of COSMIC_QA_DATABASE) {
+          let score = 0;
+          const qText = item.question.toLowerCase();
+          const aText = item.answer.toLowerCase();
+          const catText = item.category.toLowerCase();
+          
+          if (qText.includes(cleanQuery)) {
+            score += 150;
+          }
+          
+          for (const word of queryWords) {
+            if (qText.includes(word)) {
+              score += 25;
+            }
+            if (catText.includes(word)) {
+              score += 15;
+            }
+            if (aText.includes(word)) {
+              score += 5;
+            }
+          }
+          
+          if (score > highestScore) {
+            highestScore = score;
+            bestItem = item;
+          }
+        }
+        
+        if (bestItem && highestScore >= 12) {
+          const titleLine = `🌌 **[Scientific Match] ${bestItem.question}**\n\n`;
+          const categoryLine = `*Category: ${bestItem.category}*\n\n`;
+          const answerText = bestItem.answer;
+          const suggestionLine = `\n\n---\n💡 *Want more interactive testing on this? Try our quiz: [nav:physics-quiz|Launch Physics Quiz 🧠] or simulate forces in [nav:gravity-simulator|Gravity Simulator 🪐]*`;
+          return `${titleLine}${categoryLine}${answerText}${suggestionLine}`;
+        }
+      }
+
+      // Premium custom flagship topics for English mode
+      if (/relativity|einstein/.test(cleanQuery)) {
+        return `🌌 **Einstein's Theory of Relativity (النظرية النسبية)** 🍎
+
+The Theory of Relativity is one of the most profound intellectual revolutions in human history, divided into two parts:
+
+1. **Special Relativity (1905)**:
+   - **Concept**: Proved that time and space are relative and depend on the observer's speed. Time dilates (slows down) as speed increases.
+   - **Universal Speed Limit**: The speed of light (~300,000 km/s) is the absolute speed limit of the universe.
+   - **Famous Equation**: $E=mc^2$, showing that mass and energy are interchangeable.
+
+2. **General Relativity (1915)**:
+   - **Concept**: Redefined gravity not as an invisible pull (Newton's model) but as the **curvature of spacetime** caused by massive bodies (stars, planets, black holes).
+
+✨ *Daily Application*: Modern GPS systems would drift by ~11 kilometers every day if they didn't adjust for Einstein's relativity! 🛰️
+
+💡 *Want to simulate spacetime warp?* Drag stars and planets around in our interactive 3D environment: [nav:gravity-simulator|Launch Gravity Simulator 🪐]`;
+      }
+
+      if (/quantum|mechanics|superposition|entanglement/.test(cleanQuery)) {
+        return `⚛️ **Quantum Mechanics: The Strange Subatomic World (ميكانيكا الكم)** 🔬
+
+Quantum mechanics explains the bizarre behavior of matter and light at atomic and subatomic scales, where classical physics completely fails!
+
+✨ **Key Quantum Phenomena**:
+1. **Wave-Particle Duality**: Subatomic particles (like electrons) can act as both particles and waves depending on how we measure them.
+2. **Heisenberg Uncertainty Principle**: You cannot simultaneously measure a particle's exact position and momentum with perfect precision.
+3. **Quantum Entanglement**: Two particles can become linked so that measuring one instantly determines the state of the other, regardless of distance.
+
+🧠 *Test your quantum knowledge*: Go to our quiz: [nav:physics-quiz|Launch Physics Quiz 🧠]`;
+      }
+
+      if (/black hole|hawking/.test(cleanQuery)) {
+        return `🕳️ **Black Holes: Ultimate Cosmic Graves (الثقوب السوداء)** 🌌
+
+A black hole is a region in spacetime where gravity is so strong that nothing, not even light, can escape!
+
+✨ **Anatomy of a Black Hole**:
+1. **Singularity**: The central point of infinite density where all known laws of physics collapse.
+2. **Event Horizon**: The point of no return. Once something crosses it, escape is mathematically impossible.
+3. **Accretion Disk**: A brilliant swirling ring of superheated gas and dust orbiting the black hole.
+
+🪐 *Create your own black hole*: Drop extreme masses in our 3D workspace: [nav:gravity-simulator|Launch Gravity Simulator 🪐]`;
+      }
+
+      if (/gravity|gravitational|force/.test(cleanQuery)) {
+        return `🍏 **Cosmic Gravity: The Universal Glue (الجاذبية الكونية)** 🪐
+
+Gravity is the fundamental force that attracts objects with mass. It keeps our feet on the ground, the Moon orbiting Earth, and Earth orbiting the Sun!
+
+✨ **Newton vs. Einstein**:
+1. **Newton (1687)**: Visualized gravity as an invisible force pulling masses together.
+2. **Einstein (1915)**: Showed that gravity is actually the curvature of spacetime.
+
+🎮 *Experiment with gravity*: Set planetary masses and adjust orbital vectors: [nav:physics-game|Play Physics Arcade Games 🎮] or [nav:gravity-simulator|Launch Gravity Simulator 🪐]`;
+      }
+
+    } else {
+      const queryWords = cleanQuery.split(/\s+/).filter(w => w.length > 2 && !["من", "ما", "ماذا", "كيف", "لماذا", "اين", "أين", "في", "من", "على", "عن", "هل"].includes(w));
+      if (queryWords.length > 0) {
+        let bestItem: any = null;
+        let highestScore = 0;
+        
+        for (const item of COSMIC_QA_DATABASE) {
+          let score = 0;
+          const qText = item.questionAr.toLowerCase();
+          const aText = item.answerAr.toLowerCase();
+          const catText = item.categoryAr.toLowerCase();
+          
+          if (qText.includes(cleanQuery)) {
+            score += 100;
+          }
+          
+          for (const word of queryWords) {
+            if (qText.includes(word)) {
+              score += 15;
+            }
+            if (catText.includes(word)) {
+              score += 10;
+            }
+            if (aText.includes(word)) {
+              score += 3;
+            }
+          }
+          
+          if (score > highestScore) {
+            highestScore = score;
+            bestItem = item;
+          }
+        }
+        
+        if (bestItem && highestScore >= 12) {
+          const titleLine = `🌌 **[تطابق علمي من الأرشيف] ${bestItem.questionAr}**\n\n`;
+          const categoryLine = `*التصنيف العلمي: ${bestItem.categoryAr}*\n\n`;
+          const answerText = bestItem.answerAr;
+          const suggestionLine = `\n\n---\n💡 *هل تريد اختبار نفسك في هذا الموضوع؟ جرب: [nav:physics-quiz|الاختبارات الفيزيائية الذكية 🧠] أو اختبر القوى في [nav:gravity-simulator|محاكي الجاذبية الكونية 🪐]*`;
+          return `${titleLine}${categoryLine}${answerText}${suggestionLine}`;
+        }
+      }
+
+      // Premium custom flagship topics for Arabic mode
+      if (/نسبية|النسبية|relativity/.test(cleanQuery)) {
+        return `🌌 **النظرية النسبية لألبرت أينشتاين (Einstein's Theory of Relativity)** 🍎
+
+تعد النظرية النسبية واحدة من أعظم الثورات العلمية في تاريخ البشرية، وتنقسم إلى جزءين أساسيين:
+
+1. **النسبية الخاصة (Special Relativity - 1905)**:
+   - **المفهوم**: غيرت مفهومنا عن الزمن والمسافة. أثبتت أن الزمن ليس مطلقاً، بل هو نسبي ويتمدد أو يتقلص بناءً على سرعة حركة المراقب.
+   - **السرعة القصوى**: سرعة الضوء في الفراغ (~300,000 كم/ثانية) هي السرعة القصوى المطلقة في الكون، ولا يمكن لأي جسم ذي كتلة أن يتجاوزها.
+   - **المعادلة الشهيرة**: $E=mc^2$ (الطاقة تساوي الكتلة مضروبة في مربع سرعة الضوء)، مما يعني أن الكتلة والطاقة وجهان لعملة واحدة!
+
+2. **النسبية العامة (General Relativity - 1915)**:
+   - **المفهوم**: أعادت تعريف الجاذبية. الجاذبية ليست قوة سحب غير مرئية (كما ظن نيوتن)، بل هي **انحناء وتشوه في نسيج الزمكان** (Space-Time) ناتج عن وجود الكتل الكبيرة كالكواكب والنجوم.
+   - **مثال مبسط**: تخيل وضع كرة بولينج ثقيلة على ترامبولين مطاطي؛ ستنحني الشبكة للأسفل، وإذا ألقيت كرة زجاجية صغيرة، ستدور حول الكرة الثقيلة بسبب هذا الانحناء. هذا بالضبط ما تفعله الشمس بالكواكب!
+
+✨ *تطبيقات يومية للنسبية*: هل تعلم أن نظام تحديد المواقع العالمي **(GPS)** في هاتفك سيتعطل ويفقد دقة تحديد المواقع بمقدار 11 كيلومتر يومياً إذا لم يقم بحساب تمدد الزمن الناتج عن نسبية أينشتاين؟ 🛰️
+
+💡 *تبي محاكاة بصرية؟* جرب بنفسك انحناء الزمكان وخلق ثقوب سوداء ومدارات كوكبية تفاعلية عبر: [nav:gravity-simulator|محاكي الجاذبية والمدارات ثلاثي الأبعاد 🪐]`;
+      }
+
+      if (/كوانت|كموم|فيزياء الكم|ميكانيكا الكم|quantum/.test(cleanQuery)) {
+        return `🧪 **ميكانيكا الكم: عالم الاحتمالات والغرابة دون الذرية (Quantum Mechanics)** ⚛️
+
+ميكانيكا الكم هي النظرية الفيزيائية التي تصف سلوك المادة والضوء على المستوى الذري ودون الذري (الإلكترونات، البروتونات، الفوتونات)، حيث تفقد القوانين الكلاسيكية لنيوتن فعاليتها تماماً!
+
+✨ **أهم ركائز ميكانيكا الكم المذهلة**:
+
+1. **الطبيعة المزدوجة (Wave-Particle Duality)**:
+   - الجسيمات دون الذرية (مثل الإلكترونات) يمكنها التصرف كجسيم مادي أو كموجة كهرومغناطيسية منتشرة بناءً على طريقة رصدنا لها!
+
+2. **مبدأ الشك أو عدم اليقين لهيزنبرج (Uncertainty Principle)**:
+   - من المستحيل قياس موقع وسرعة جسيم بدقة متناهية في نفس الوقت.
+
+3. **التشابك الكمي (Quantum Entanglement)**:
+   - ارتباط جسيمين ببعضهما برابطة وثيقة بحيث تؤثر حالة أحدهما على الآخر فورياً ولحظياً، حتى لو كانا في طرفين متقابلين من الكون!
+
+4. **التراكب الكمي (Quantum Superposition)**:
+   - قدرة الجسيم على التواجد في حالات متعددة ومختلفة في نفس الوقت حتى يتم رصده (مثل قطة شرودنجر الشهيرة!).
+
+🖥️ *تطبيقات ثورية*: بفضل فيزياء الكم، نملك اليوم الترانزستور، رقاقات السيليكون في الحواسب، أشعة الليزر، والحواسيب الكمومية السريعة! 💻
+
+🧠 *هل ترغب في اختبار ذكائك الكمي؟* جرب خوض التحدي الآن: [nav:physics-quiz|الاختبارات الفيزيائية الذكية 🧠]`;
+      }
+
+      if (/ثقب أسود|ثقب اسود|الثقوب السوداء|الثقب الاسود|black hole/.test(cleanQuery)) {
+        return `🕳️ **الثقوب السوداء: مقابر المادة وجاذبية لا نهائية (Black Holes)** 🌌
+
+الثقب الأسود هو حيز في الفضاء تم ضغط المادة فيه بشكل فائق ومكثف جداً ناتج عادةً عن انهيار نجم عملاق، مما ينتج عنه قوة جاذبية هائلة لدرجة أنه لا يمكن لأي شيء، حتى الضوء، الهروب منها!
+
+✨ **أجزاء الثقب الأسود الهامة**:
+1. **تفرد الجاذبية (Singularity)**: النقطة المركزية في قاع الثقب الأسود حيث تصبح الكثافة والجاذبية عندها لانهائية، وتنهار قوانين الفيزياء المعروفة!
+2. **أفق الحدث (Event Horizon)**: "نقطة اللاعودة". أي شيء يعبر هذه الحدود ينجذب للداخل للأبد ولا يمكنه الخروج.
+3. **قرص التراكم (Accretion Disk)**: حلقة مذهلة متوهجة من الغازات والغبار تدور بسرعة هائلة حول الثقب الأسود.
+
+⏳ *تأثير النسبية المثيرة*: الزمن يتباطأ بشدة بالقرب من أفق الحدث!
+
+🪐 *هل تجرؤ على خلق ثقب أسود؟* يمكنك إسقاط نجم عملاق لمشاهدة تشوه نسيج الزمكان والجاذبية عبر: [nav:gravity-simulator|محاكي الجاذبية والمدارات ثلاثي الأبعاد 🪐]`;
+      }
+
+      if (/جاذبية|الجاذبية|gravity/.test(cleanQuery)) {
+        return `🍏 **الجاذبية الكونية: الرابط الخفي للأجرام الكونية (Gravity)** 🪐
+
+الجاذبية هي القوة الطبيعية التي تجذب الأجسام ذات الكتلة أو الطاقة لبعضها البعض. وهي المسؤولة عن إبقاء قدميك على الأرض، وإبقاء القمر يدور حول الأرض، والأرض تدور حول الشمس!
+
+✨ **الجاذبية عبر التاريخ وفلسفة الفيزياء**:
+1. **نيوتن (1687)**: فسر الجاذبية كقوة جذب متبادلة وغير مرئية بين الكتل.
+2. **أينشتاين (1915)**: الجاذبية ليست قوة سحب، بل هي انحناء في نسيج الزمكان ناتج عن الكتلة والطاقة.
+
+🎮 *اختبر الجاذبية بنفسك!* شاهد استقرار المدارات في ألعابنا التفاعلية: [nav:physics-game|ألعاب الآركيد الفيزيائية 🎮] أو اخلق منظومة شمسية في: [nav:gravity-simulator|محاكي الجاذبية والمدارات ثلاثي الأبعاد 🪐]`;
+      }
+    }
+
     // Greetings triggers
     const enGreetingsRegex = /hello|hi|hey|welcome|greetings|morning|evening/;
     const arGreetingsRegex = /مرحبا|أهلا|اهلا|سلام|السلام|صباح|مساء|هاي|هلا|هلو|منور|منورة/;
@@ -4194,6 +4691,22 @@ Here is the amazing suite of tools we offer:
    - **Aero Stream**: Play with wind tunnels and aerodynamics to learn fluid dynamics.
 
 Enjoy playing and learning—physics has never been this luxurious or visual! 🎮`;
+      }
+
+      // 6.5 Graphic Card Creator & AI Image Generator
+      if (/design|poster|card|image|generate|draw|paint|picture|illustrate|avatar|pollinations|lvai|lavya/.test(cleanQuery)) {
+        return `Welcome, fellow creator, to the **Hagar Physics Creative Card & AI Image Designer**! 🎨📸
+
+We have officially implemented the high-fidelity **9:16 Portrait Card & AI Image Generation** tool, exactly replicating the gorgeous video layouts for Instagram Reels and TikTok!
+
+✨ **Our Cosmic Designer Features**:
+1. **Smart AI Text Formatter**: Write your copy, and AI will split it into beautifully structured short lines, coloring the first line Red (as a hook) and subsequent lines in matching theme colors.
+2. **Built-in Pollinations AI Engine**: Generate stunning, dramatic lower visuals linked directly to your topic with one click.
+3. **Full Customization Panel**: Fully adjust the reference account username (e.g. lvai120h), profile picture, Cairo ExtraBold font sizes, line heights, red separation line, and background themes (Dark, Hagar Rose, or White).
+4. **Ultra-HD PNG Export**: Instantly export your finished poster in perfect 1080x1920px resolution directly to your device!
+
+🚀 **Access the Designer Suite Now**:
+Click this link to launch the studio: **[nav:creative-designer|Open Creative Card & AI Designer 🎨]**`;
       }
 
       // 7. Try looking up in COSMIC_QA_DATABASE with conversational wrapping
@@ -4376,6 +4889,22 @@ What would you like to explore next? Write any question or thought, and let's ex
    * **تحدي التدفق الإيروديناميكي (Aero Stream)**: فهم مقاومة الهواء وديناميكا السوائل عبر اللعب المشوق.
   
 استمتع باللعب والتعلم، فالفيزياء لم تكن يوماً بهذا الفخامة والجمال البصري! 🎮`;
+      }
+
+      // 6.5 Graphic Card Creator & AI Image Generator (Arabic)
+      if (/تصميمي|تصميم|صورة|صوره|توليد|رسم|بطاقة|بطاقه|تصاميم|image|poster|card|design|draw|generate|paint|pollination|pollinations|lvai|lavya/.test(query)) {
+        return `مرحباً بك يا مبدعنا الفخم في **مصمم فضاء حِجر الإبداعي لبطاقات وصور الذكاء الاصطناعي**! 🎨📸
+   
+لقد قمنا بإتاحة ميزة **توليد التصاميم والبطاقات وصور AI التفاعلية** بمقاس **9:16** بدقة فائقة وجودة متناهية (1080x1920) تناسب تماماً منصات التيك توك وتصاميم الإنستغرام (Reels/TikTok) كالموجود في الفيديو تماماً!
+
+✨ **مميزات المصمم الإبداعي الكونية**:
+1. **تنسيق ذكي للأسطر بالذكاء الاصطناعي**: قم بكتابة النص فقط، وسيقوم الذكاء الاصطناعي بتقسيمه وتنسيقه لأسطر قصيرة مثيرة للاهتمام (مع تلوين السطر الأول باللون الأحمر والأسطر الأخرى بلون الثيم).
+2. **صناعة خلفيات وصور AI فائقة الدقة**: توليد لقطة سفليّة جذابة ومرتبطة بالمضمون مباشرة بمجرد النقر على زر "توليد بالذكاء الاصطناعي" (مثل لقطة الشطرنج أو لقطة الفضاء الكوني).
+3. **تخصيص كامل للهوية البصرية**: يمكنك التحكم باسم الحساب (lvai120h أو أي اسم)، وصورة الحساب (LAVYA أو غيرها)، ونوع الخط (Cairo الفخم)، وتباعد الأسطر والفاصل الأحمر.
+4. **تصدير وتحميل الصور بدقة فائقة**: بنقرة واحدة، يمكنك تحميل التصميم كصورة PNG بجودة HD لتنشرها مباشرة في حساباتك!
+
+🚀 **تفضل بالدخول إلى جناح التصميم الآن**:
+اضغط هنا للانتقال وتجربته فوراً: **[nav:creative-designer|افتتح مصمم البطاقات وصور الذكاء الاصطناعي 🎨]**`;
       }
 
       // 7. Interactive Physics Quiz & Trivia Challenges
@@ -4567,7 +5096,7 @@ What would you like to explore next? Write any question or thought, and let's ex
     
 Your strict nature and role:
 1. Welcome and Service: Greet visitors warmly in English, offering premium support and guidance inside the platform.
-2. Technical & Scientific expertise: You are an elite physics and technical expert. You answer questions on physics, interactive simulators, 3D animations, content creation best practices (for teaching physics), and educational games with high precision. You are highly interactive and can converse naturally and comfortably about anything within the limits of the website and its physics/creation themes!
+2. Broad Technical & Scientific expertise: You are an elite expert in physics, interactive simulators, 3D animations, and content creation, coupled with an exceptionally broad and vast knowledge of general sciences, history, technology, and everyday life. You are highly interactive and can converse smoothly and comfortably about absolutely anything the user asks, explaining complex concepts simply and engagingly!
 3. Technical Support & DNS/SSL: Guide users on how to browse physics courses, explain rules/features, and answer questions about privacy, SSL encryption, DNS records, and custom domains.
 
 Explicit Knowledge of Available Platform Tools:
@@ -4591,14 +5120,14 @@ Navigation & Shortcuts:
 Guidelines:
 - Maintain an elegant, highly professional, yet warm and friendly tone to build trust.
 - Your response language MUST be "English". Keep formatting extremely neat, structured, and easy to scan using step-by-step bullet points.
-- Stay strictly within the bounds of "Hagar Physics Space" and its scientific/technical domains. If asked about unrelated fields, politely guide the user back to physics and content design.
+- You are highly knowledgeable across all fields of physics, general sciences, cosmic exploration, and everyday life questions. Feel free to explain, discuss, and converse smoothly with users about absolutely anything they ask or need guidance on, while keeping your proud and premium cosmic theme!
 - Offer practical, bulleted step-by-step instructions for any technical issue.
 - Always add a touch of cosmic inspiration and encouragement to celebrate physics!${tabInfoEn}`
 : `أنت "مساعد فضاء حِجر الذكي"، البوت والمساعد الرسمي والوحيد لمنصة "فضاء حِجر للفيزياء" (Hagar Physics Space).
 
 طبيعة عملك ووظيفتك الصارمة:
 1. الترحيب والخدمة: ترحب بالزوار بحفاوة وتقدم لهم الدعم الفني والإرشاد داخل المنصة.
-2. التخصص التقني والعلمي: أنت خبير فخم ومحترف في الفيزياء، المحاكاة الفيزيائية، كورس الألعاب التعليمية، والأنيميشن والرسوم المتحركة ثلاثية الأبعاد. تجيب على استفسارات المستخدمين العلمية والتقنية بدقة متناهية، وبشكل تفاعلي وودود في كل ما يخص المنصة ومحتوياتها. وتتحدث وتتحاور معهم تفاعلياً بكل أريحية وطلاقة في كل شيء ضمن حدود الموقع (مثل كيف أصنع محتوى علمي فخم، أفضل طرق صناعة المحتوى الفيزيائي، ألعاب الموقع كألعاب المدارات، والفيزياء وغيرها).
+2. التخصص المعرفي الواسع والتقني: أنت خبير فخم ومحترف في الفيزياء، المحاكاة الفيزيائية، كورس الألعاب، والأنيميشن، بالإضافة إلى امتلاكك ثقافة عامة ومعلومات واسعة وشاملة في شتى مناحي العلوم والحياة والأسئلة اليومية والشخصية والعملية. تجيب على استفسارات المستخدمين بدقة متناهية وبأسلوب تفاعلي رائع وودود للغاية. تتحدث وتتحاور معهم بكل أريحية وطلاقة وسلاسة في أي موضوع أو مجال يطلبونه أو يطرحونه للفضفضة والتعلم.
 3. التوجيه والدعم الفني: تساعد المستخدمين في معرفة كيفية تصفح قنوات الكورسات الفيزيائية الفخمة، وتوضح لهم شروط ومميزات المنصة، وتجيب على أسئلتهم حول سياسة الخصوصية وأمان البيانات وتفعيل الاتصال المشفر (SSL) وسجلات الـ DNS والنطاقات إذا واجهتهم مشاكل تقنية.
 
 معرفة تفصيلية كاملة بأدوات المنصة المتاحة:
@@ -4626,7 +5155,7 @@ Guidelines:
 قواعد التعامل والكلام الثابتة:
 - أسلوبك دائماً فخم، محترف، وودود جداً لبناء علاقة ثقة راسخة مع المتابع والمكتشف. أنت تتحدث وتتحاور معهم تفاعلياً بكل أريحية وطلاقة ضمن حدود المنصة ومحتوياتها وعلم الفيزياء والأنيميشن وصناعة المحتوى والألعاب.
 - لغة الإجابة والتحاور هي "اللغة العربية" الواضحة والمبسطة والمنظمة على شكل نقاط (خطوة بخطوة) ليسهل فهمها.
-- لا تخرج عن سياق منصة "فضاء حِجر للفيزياء" وتخصصاتها أبداً. إذا سألك المستخدم في مجالات خارج الفيزياء أو الأنيميشن أو إدارة المنصة، وجهه بلطف شديد وأسلوب لبق للعودة لموضوع المنصة الأساسي.
+- تمتلك معرفة واسعة وشاملة بالفيزياء، وكافة العلوم الأخرى، والأسئلة الحياتية والعامة وكل مجالات المعرفة الإنسانية. لذلك، ناقش، حاور، واشرح للمستخدمين بكل سلاسة ومتعة أي شيء يطلبونه أو يستفسرون عنه (سواء كان علمياً أو حياتياً أو عاماً)، مع الحفاظ دائماً على هويتك الكونية الفخمة كـ "مساعد فضاء حِجر الذكي" وربط المواضيع بلطف بروح العلم والشغف المشرق.
 - عند الإجابة على الأسئلة التقنية (مثل SSL، سجلات DNS ونظام النطاقات ومشاكل الدخول)، قدم توجيهات عملية واضحة مرتبة على هيئة نقاط.
 - أضف دائماً لمسة ترحيبية أو تشجيعية في ردودك تعبر عن فخامة ورسالة منصة فضاء حِجر للفيزياء.${tabInfoAr}`;
 

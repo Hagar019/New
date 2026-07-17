@@ -23,6 +23,7 @@ import {
 import { showToast } from "./ToastNotification";
 import { logWalletTransaction } from "../types";
 import { syncLeaderboardEntry } from "../lib/arcadeLeaderboard";
+import CreativeCardDesigner from "./CreativeCardDesigner";
 
 interface AeroPhysicsGameProps {
   lang: "en" | "ar" | "ku_ba" | "ku_so";
@@ -415,6 +416,11 @@ export const AeroPhysicsGame: React.FC<AeroPhysicsGameProps> = ({ lang, onProgre
   const [score, setScore] = useState<number>(0);
   const [gameState, setGameState] = useState<"menu" | "playing" | "gameover" | "levelcompleted" | "victory">("menu");
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+
+  // Integration with Creative Card & AI Image Designer
+  const [showCardDesigner, setShowCardDesigner] = useState<boolean>(false);
+  const [cardDesignerText, setCardDesignerText] = useState<string>("");
+  const [cardDesignerPrompt, setCardDesignerPrompt] = useState<string>("");
   
   // Game mechanics: Pause, screen shake, and auto-reload systems
   const [isPaused, setIsPaused] = useState<boolean>(false);
@@ -596,6 +602,37 @@ export const AeroPhysicsGame: React.FC<AeroPhysicsGameProps> = ({ lang, onProgre
     window.addEventListener("hagar_stats_updated", handleUpdate);
     return () => window.removeEventListener("hagar_stats_updated", handleUpdate);
   }, []);
+
+  const openCardDesigner = (type: "menu" | "complete" | "gameover" | "victory") => {
+    let text = "";
+    let prompt = "";
+    
+    if (type === "complete") {
+      text = isAr 
+        ? `بطل فضاء حِجر\nدمرت برمجيات العدو\nفي المستوى ${level}` 
+        : `Hagar Space Hero\nNeutralized threats\nIn Flight Level ${level}`;
+      prompt = `extremely detailed cinematic 3D render of a sleek futuristic aerospace fighter jet flying at high speed through a glowing sci-fi energy ring in dark space, beautiful cyber trails, volumetric fog, unreal engine 5, 8k resolution`;
+    } else if (type === "gameover") {
+      text = isAr 
+        ? `طيار فضاء حِجر\nحققت نقاطاً قدرها ${score}\nفي مواجهة القوات الكونية` 
+        : `Hagar Pilot\nAchieved score of ${score}\nFacing astronomical forces`;
+      prompt = `dramatic action render of a damaged burning futuristic fighter jet falling through deep heavy storm clouds, lightning strikes in background, realistic fire sparks, 3D render, highly atmospheric, 8k`;
+    } else if (type === "victory") {
+      text = isAr 
+        ? `المنقذ الكوني الفخم\nطهرت المجال الجوي بالكامل\nفضاء حِجر للفيزياء` 
+        : `Universal Savior\nFully cleared aerospace threats\nHagar Physics Space`;
+      prompt = `majestic radiant golden cyber spaceship gliding in a magnificent cosmic galaxy, bright glowing stars, stunning nebulae, epic triumph art, high-fidelity 3D, extremely polished`;
+    } else {
+      text = isAr 
+        ? `طيار فضاء حِجر\nمستعد لخوض المعركة الجوية\nمستوى السلاح: ${weaponLevel}` 
+        : `Hagar Pilot\nReady to engage aerospace threats\nWeapon Level: ${weaponLevel}`;
+      prompt = `highly detailed futuristic military aerospace interceptor jet parked on a neon glowing runway under starry sky, dramatic cinematic lighting, sci-fi cyber elements, 8k`;
+    }
+    
+    setCardDesignerText(text);
+    setCardDesignerPrompt(prompt);
+    setShowCardDesigner(true);
+  };
 
   const buyWeaponUpgrade = () => {
     if (weaponLevel >= 5) {
@@ -2007,7 +2044,7 @@ export const AeroPhysicsGame: React.FC<AeroPhysicsGameProps> = ({ lang, onProgre
                   </p>
                 </div>
                 
-                <div className="flex flex-col items-center gap-2">
+                <div className="flex flex-col items-center gap-3">
                   <button
                     onClick={startGame}
                     className="px-8 py-3 bg-gradient-to-r from-cyan-400 via-indigo-500 to-purple-500 hover:opacity-95 text-slate-950 font-display font-black text-xs uppercase tracking-widest rounded-xl shadow-lg active:scale-95 transition-all cursor-pointer flex items-center gap-2"
@@ -2015,6 +2052,15 @@ export const AeroPhysicsGame: React.FC<AeroPhysicsGameProps> = ({ lang, onProgre
                     <Gamepad2 className="w-4 h-4" />
                     <span>{t.play}</span>
                   </button>
+                  
+                  <button
+                    onClick={() => openCardDesigner("menu")}
+                    className="px-5 py-2.5 bg-slate-900 border border-slate-800 hover:bg-slate-850 text-white font-display font-bold text-xs rounded-xl shadow-md active:scale-95 transition-all cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                    <span>{isAr ? "مصمم صور وبطاقات الطائرات 🎨" : "Aero Card & AI Image Designer 🎨"}</span>
+                  </button>
+                  
                   <span className="text-[10px] text-slate-500 font-mono">SECURE INTERCEPTOR READY v1.02</span>
                 </div>
               </div>
@@ -2044,13 +2090,21 @@ export const AeroPhysicsGame: React.FC<AeroPhysicsGameProps> = ({ lang, onProgre
                   </span>
                 </div>
 
-                <div className="flex gap-3">
+                <div className="flex flex-wrap justify-center gap-3">
                   <button
                     onClick={startGame}
                     className="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-display font-black text-xs uppercase tracking-widest rounded-xl shadow-lg active:scale-95 transition-all cursor-pointer flex items-center gap-1.5"
                   >
                     <span>{t.claimBounty}</span>
                     <ChevronRight className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    onClick={() => openCardDesigner("complete")}
+                    className="px-5 py-2.5 bg-slate-900 border border-slate-800 hover:bg-slate-850 text-white font-display font-bold text-xs rounded-xl shadow-md active:scale-95 transition-all cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+                    <span>{isAr ? "بطاقة الإنجاز بالذكاء الاصطناعي 🎨" : "Achievement Card 🎨"}</span>
                   </button>
                 </div>
               </div>
@@ -2072,13 +2126,21 @@ export const AeroPhysicsGame: React.FC<AeroPhysicsGameProps> = ({ lang, onProgre
                   </p>
                 </div>
 
-                <div className="flex gap-3">
+                <div className="flex flex-wrap justify-center gap-3">
                   <button
                     onClick={startGame}
                     className="px-6 py-2.5 bg-rose-600 hover:bg-rose-500 text-white font-display font-bold text-xs uppercase tracking-wider rounded-xl shadow-lg shadow-rose-950/40 active:scale-95 transition-all cursor-pointer flex items-center gap-1.5"
                   >
                     <RotateCcw className="w-4 h-4" />
                     <span>{t.restartBtn}</span>
+                  </button>
+
+                  <button
+                    onClick={() => openCardDesigner("gameover")}
+                    className="px-5 py-2.5 bg-slate-900 border border-slate-800 hover:bg-slate-850 text-white font-display font-bold text-xs rounded-xl shadow-md active:scale-95 transition-all cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+                    <span>{isAr ? "بطاقة النتيجة وصور AI 🎨" : "AI Score & Card Designer 🎨"}</span>
                   </button>
                 </div>
               </div>
@@ -2102,12 +2164,20 @@ export const AeroPhysicsGame: React.FC<AeroPhysicsGameProps> = ({ lang, onProgre
                   </p>
                 </div>
 
-                <div className="flex gap-3">
+                <div className="flex flex-wrap justify-center gap-3">
                   <button
                     onClick={() => { setLevel(1); setGameState("menu"); }}
                     className="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-xs uppercase tracking-wider rounded-xl shadow-lg active:scale-95 transition-all cursor-pointer"
                   >
                     {isAr ? "إعادة بدء اللعبة من البداية" : "RESET ALL TO LEVEL 1"}
+                  </button>
+
+                  <button
+                    onClick={() => openCardDesigner("victory")}
+                    className="px-5 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-400 hover:opacity-95 text-slate-950 font-display font-bold text-xs rounded-xl shadow-lg active:scale-95 transition-all cursor-pointer flex items-center gap-1.5"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 animate-spin-slow" />
+                    <span>{isAr ? "بطاقة النصر وصور AI 🎨" : "Grand Victory Card 🎨"}</span>
                   </button>
                 </div>
               </div>
@@ -2504,6 +2574,41 @@ export const AeroPhysicsGame: React.FC<AeroPhysicsGameProps> = ({ lang, onProgre
               </button>
             )}
           </div>
+
+          {/* Dynamic Card Designer Modal Overlap */}
+          {showCardDesigner && (
+            <div className="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 overflow-y-auto flex items-center justify-center p-4 md:p-6 animate-fade-in">
+              <div className="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-4xl p-5 md:p-7 relative shadow-2xl space-y-4">
+                <button
+                  onClick={() => setShowCardDesigner(false)}
+                  className="absolute top-4 right-4 p-2 bg-slate-850 hover:bg-slate-800 text-slate-400 hover:text-white rounded-full transition-all cursor-pointer z-10 border border-slate-700/50"
+                  title={isAr ? "إغلاق المصمم" : "Close Designer"}
+                >
+                  <X className="w-5 h-5" />
+                </button>
+                
+                <div className="border-b border-slate-800 pb-3">
+                  <h3 className="text-xl font-display font-bold text-white flex items-center gap-2">
+                    <Sparkles className="w-5 h-5 text-amber-400" />
+                    <span>{isAr ? "مصمم بطاقات فضاء حِجر الكوني الذكي 🎨" : "Hagar Cosmic Card & AI Image Designer 🎨"}</span>
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    {isAr 
+                      ? "قم بتعديل وتخصيص بطاقة إنجازك الفخمة وتوليد خلفية بالذكاء الاصطناعي بنقرة واحدة!" 
+                      : "Customize your magnificent achievement card and generate high-fidelity AI backdrops in real-time!"}
+                  </p>
+                </div>
+                
+                <div className="max-h-[70vh] overflow-y-auto rounded-2xl bg-slate-950/40 p-1 border border-slate-800/60">
+                  <CreativeCardDesigner 
+                    lang={lang === "ar" ? "ar" : "en"} 
+                    initialText={cardDesignerText} 
+                    initialImagePrompt={cardDesignerPrompt} 
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
         </div>
       </div>
