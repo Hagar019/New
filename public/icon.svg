@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Background Gradient -->
+    <radialGradient id="bg-grad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#020617"/>
+    </radialGradient>
+
+    <!-- Glowing Blue/Cyan Gradient -->
+    <linearGradient id="cyan-glow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0.2"/>
+    </linearGradient>
+
+    <!-- Glowing Amber/Gold Gradient -->
+    <linearGradient id="gold-glow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+
+    <!-- Glow Filter -->
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="8" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background Card -->
+  <rect width="512" height="512" rx="128" fill="url(#bg-grad)" />
+
+  <!-- Outer Cosmic Dust Spiral Group -->
+  <g opacity="0.3" filter="url(#glow)">
+    <circle cx="256" cy="256" r="180" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="10 20" />
+    <circle cx="256" cy="256" r="140" fill="none" stroke="#06b6d4" stroke-width="1" stroke-dasharray="5 10" />
+  </g>
+
+  <!-- Orbital Rings (Quantum Atom orbits combined with celestial mechanics) -->
+  <g filter="url(#glow)">
+    <!-- Orbit 1 -->
+    <ellipse cx="256" cy="256" rx="190" ry="60" fill="none" stroke="url(#cyan-glow)" stroke-width="4" transform="rotate(30 256 256)" />
+    <!-- Orbit 2 -->
+    <ellipse cx="256" cy="256" rx="190" ry="60" fill="none" stroke="url(#cyan-glow)" stroke-width="4" transform="rotate(-30 256 256)" />
+    <!-- Orbit 3 -->
+    <ellipse cx="256" cy="256" rx="190" ry="60" fill="none" stroke="url(#cyan-glow)" stroke-width="4" transform="rotate(90 256 256)" />
+  </g>
+
+  <!-- Orbiting Electrons / Planets -->
+  <g filter="url(#glow)">
+    <!-- Electron 1 -->
+    <circle cx="120" cy="178" r="8" fill="#22d3ee" />
+    <!-- Electron 2 -->
+    <circle cx="392" cy="178" r="8" fill="#22d3ee" />
+    <!-- Electron 3 -->
+    <circle cx="256" cy="66" r="8" fill="#38bdf8" />
+  </g>
+
+  <!-- Central Galaxy Core / Gravity Well -->
+  <g filter="url(#glow)">
+    <!-- Outer Glow -->
+    <circle cx="256" cy="256" r="45" fill="#fbbf24" opacity="0.2" />
+    <circle cx="256" cy="256" r="30" fill="url(#gold-glow)" />
+    <circle cx="256" cy="256" r="15" fill="#ffffff" />
+  </g>
+
+  <!-- Dynamic Speed Lines / Star Accents -->
+  <path d="M 256,180 L 256,150 M 256,332 L 256,362 M 180,256 L 150,256 M 332,256 L 362,256" stroke="#fbbf24" stroke-width="3" stroke-linecap="round" opacity="0.8" />
+</svg>

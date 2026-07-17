@@ -1,0 +1,196 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Represents an authenticated astronomer user profile and synced data.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email" },
+        "passwordHash": { "type": "string" },
+        "name": { "type": "string", "maxLength": 100 },
+        "bio": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "token": { "type": "string" },
+        "syncedData": { "type": "object" },
+        "rankId": { "type": "string" }
+      },
+      "required": ["id", "email", "passwordHash", "name", "createdAt"]
+    },
+    "BannedUser": {
+      "title": "BannedUser",
+      "description": "Represents a banned user ID blocklist entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bannedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId"]
+    },
+    "Advertiser": {
+      "title": "Advertiser",
+      "description": "Represents a High CPC advertising partner in the physics space.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 150 },
+        "nameAr": { "type": "string", "maxLength": 150 },
+        "logoUrl": { "type": "string" },
+        "website": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "nameAr", "createdAt"]
+    },
+    "GuestOfHonor": {
+      "title": "GuestOfHonor",
+      "description": "Represents a Guest of Honor physicist or astronomer in the Hall of Honor.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 150 },
+        "nameAr": { "type": "string", "maxLength": 150 },
+        "title": { "type": "string", "maxLength": 200 },
+        "titleAr": { "type": "string", "maxLength": 200 },
+        "avatarUrl": { "type": "string" },
+        "profileUrl": { "type": "string" },
+        "rank": { "type": "string" },
+        "rankAr": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "nameAr", "title", "titleAr", "createdAt"]
+    },
+    "Rank": {
+      "title": "Rank",
+      "description": "Represents astronomer permission ranks.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "nameAr": { "type": "string" },
+        "color": { "type": "string" },
+        "permissions": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "nameAr", "color", "permissions"]
+    },
+    "NewsletterSubscriber": {
+      "title": "NewsletterSubscriber",
+      "description": "Represents a subscriber to the weekly cosmic physics newsletter.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email" },
+        "subscribedAt": { "type": "string", "format": "date-time" },
+        "active": { "type": "boolean" }
+      },
+      "required": ["id", "email", "subscribedAt", "active"]
+    },
+    "MaintenanceSchedule": {
+      "title": "MaintenanceSchedule",
+      "description": "Represents a scheduled automatic performance reset or cache clear.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "taskType": { "type": "string" },
+        "time": { "type": "string" },
+        "days": { "type": "array", "items": { "type": "string" } },
+        "active": { "type": "boolean" },
+        "lastRun": { "type": ["string", "null"] }
+      },
+      "required": ["id", "taskType", "time", "days", "active"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Represents a high score entry in the Cosmic Physics Arcade leaderboard.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "score": { "type": "integer" },
+        "level": { "type": "integer" },
+        "gameType": { "type": "string", "enum": ["Orbit", "Aero"] },
+        "avatar": { "type": "string", "maxLength": 50 },
+        "userId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "score", "level", "gameType", "avatar", "userId", "createdAt"]
+    },
+    "UserExperience": {
+      "title": "UserExperience",
+      "description": "Represents a user experience review/story posted to the science space.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string" },
+        "name": { "type": "string", "maxLength": 100 },
+        "avatar": { "type": "string", "maxLength": 50 },
+        "text": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "rewardGranted": { "type": "boolean" }
+      },
+      "required": ["id", "userId", "name", "text", "createdAt", "rewardGranted"]
+    },
+    "Giveaway": {
+      "title": "Giveaway",
+      "description": "Represents a physics learning resource or tool giveaway for students and astronomers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 150 },
+        "titleAr": { "type": "string", "maxLength": 150 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "descriptionAr": { "type": "string", "maxLength": 1000 },
+        "prize": { "type": "string", "maxLength": 200 },
+        "prizeAr": { "type": "string", "maxLength": 200 },
+        "endAt": { "type": "string", "format": "date-time" },
+        "active": { "type": "boolean" },
+        "winners": { "type": "array", "items": { "type": "string" } },
+        "participants": { "type": "array", "items": { "type": "object" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "titleAr", "description", "descriptionAr", "prize", "prizeAr", "endAt", "active", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/giveaways/{giveawayId}": {
+      "schema": "Giveaway",
+      "description": "Store for physics or platform rewards and giveaways, open to all, controlled by owner."
+    },
+    "/user_experiences/{experienceId}": {
+      "schema": "UserExperience",
+      "description": "Store for public user experiences and reviews, with one-time rewards."
+    },
+    "/leaderboard/{entryId}": {
+      "schema": "LeaderboardEntry",
+      "description": "Store for global high scores from the Physics Arcade game."
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Store for user profiles and synchronized game/simulation states."
+    },
+    "/banned_users/{userId}": {
+      "schema": "BannedUser",
+      "description": "Blocklist store containing IDs of banned accounts."
+    },
+    "/advertisers/{advertiserId}": {
+      "schema": "Advertiser",
+      "description": "Store for advertising partners managed by the original owner."
+    },
+    "/guests_of_honor/{guestId}": {
+      "schema": "GuestOfHonor",
+      "description": "Store for guests of honor shown in the Spacetime Hall of Honor."
+    },
+    "/ranks/{rankId}": {
+      "schema": "Rank",
+      "description": "Store for custom role definitions and permission matrices."
+    },
+    "/newsletter_subscribers/{subscriberId}": {
+      "schema": "NewsletterSubscriber",
+      "description": "Store for newsletter subscriber emails."
+    },
+    "/maintenance_schedules/{scheduleId}": {
+      "schema": "MaintenanceSchedule",
+      "description": "Store for automated server and memory maintenance rules."
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "name": "فضاء حِجر للفيزياء - Hijr Cosmic Physics",
+  "short_name": "فضاء حِجر",
+  "description": "منصة فيزياء كونية تفاعلية تتضمن حاسبة متطورة للحركة والجاذبية، وحقائق علمية يومية، وأدوات ذكية لصناع المحتوى.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#06b6d4",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "categories": [
+    "education",
+    "utilities",
+    "science"
+  ],
+  "shortcuts": [
+    {
+      "name": "حاسبة الفيزياء",
+      "short_name": "الحاسبة",
+      "url": "/?tab=calculator",
+      "description": "احسب معادلات الحركة والجاذبية والنسبية مباشرة"
+    },
+    {
+      "name": "صانع المحتوى الذكي",
+      "short_name": "صانع المحتوى",
+      "url": "/?tab=creator",
+      "description": "ولّد أفكار وسيناريوهات فيديو فيزيائية بالذكاء الاصطناعي"
+    }
+  ]
+}

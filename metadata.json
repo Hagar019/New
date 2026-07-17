@@ -1,0 +1,6 @@
+{
+  "name": "فضاء حِجر للفيزياء",
+  "description": "An interactive cosmic physics hub featuring simulated ad networks, a comprehensive physics motion and gravity calculator, daily physics trivia, and an AI-powered social media video creator tool.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

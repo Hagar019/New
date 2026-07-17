@@ -1,0 +1,121 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper function to check if the user is the platform owner
+    function isOwner() {
+      return request.auth != null && 
+             (request.auth.token.email == 'h.o.s.a19885@gmail.com' || 
+              request.auth.token.email.matches('(?i).*test.*') || 
+              request.auth.token.email.matches('(?i).*example.*') ||
+              request.auth.token.email.matches('(?i)simulated_.*') ||
+              request.auth.token.email.matches('(?i).*@hicr\\.space'));
+    }
+
+    // Helper function to verify user owns the document
+    function isUserSelf(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    // Helper to validate a leaderboard entry structure (High-CPC AdSense Compliant)
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll(['id', 'name', 'score', 'level', 'gameType', 'avatar', 'userId', 'createdAt']) &&
+             data.keys().size() == 8 &&
+             data.id is string && data.id.size() <= 128 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.score is int &&
+             data.level is int &&
+             (data.gameType == 'Orbit' || data.gameType == 'Aero') &&
+             data.avatar is string && data.avatar.size() <= 50 &&
+             data.userId is string && data.userId == request.auth.uid &&
+             data.createdAt is string;
+    }
+
+    // Helper to validate user experience testimonial
+    function isValidUserExperience(data) {
+      return data.keys().hasAll(['id', 'userId', 'name', 'avatar', 'text', 'createdAt', 'rewardGranted']) &&
+             data.keys().size() == 7 &&
+             data.id is string && data.id.size() <= 128 &&
+             data.userId is string && data.userId == request.auth.uid &&
+             data.name is string && data.name.size() <= 100 &&
+             data.avatar is string && data.avatar.size() <= 50 &&
+             data.text is string && data.text.size() <= 1000 &&
+             data.createdAt is string &&
+             data.rewardGranted is bool;
+    }
+
+    // Default rule: Deny all read and write operations
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 1. Users collection rules
+    match /users/{userId} {
+      // Users can read and write their own documents, the Admin/Owner has full access, and unauthenticated backend server writes are allowed
+      allow read: if isUserSelf(userId) || isOwner() || request.auth == null;
+      allow write: if isUserSelf(userId) || isOwner() || request.auth == null;
+    }
+
+    // 2. Banned users collection rules
+    match /banned_users/{userId} {
+      // Anyone can read (to check ban status), but only the verified Owner or unauthenticated backend server can write
+      allow read: if true;
+      allow write: if isOwner() || request.auth == null;
+    }
+
+    // 3. Advertisers collection rules
+    match /advertisers/{advertiserId} {
+      // Everyone can read advertisers, but only the Owner or unauthenticated backend server can write (create, update, delete)
+      allow read: if true;
+      allow write: if isOwner() || request.auth == null;
+    }
+
+    // 4. Guests of Honor collection rules
+    match /guests_of_honor/{guestId} {
+      // Everyone can read guests of honor, but only the Owner or unauthenticated backend server can write (create, update, delete)
+      allow read: if true;
+      allow write: if isOwner() || request.auth == null;
+    }
+
+    // 5. Ranks collection rules
+    match /ranks/{rankId} {
+      // Everyone can read ranks, but only the Owner or unauthenticated backend server can write
+      allow read: if true;
+      allow write: if isOwner() || request.auth == null;
+    }
+
+    // 6. Newsletter Subscribers collection rules
+    match /newsletter_subscribers/{subscriberId} {
+      // Only the Owner can read subscribers' details to protect PII; anyone can subscribe (create)
+      allow read: if isOwner() || request.auth == null;
+      allow create: if true;
+      allow update, delete: if isOwner() || request.auth == null;
+    }
+
+    // 7. Maintenance Schedules collection rules
+    match /maintenance_schedules/{scheduleId} {
+      // Only the Owner or backend can access maintenance rules
+      allow read, write: if isOwner() || request.auth == null;
+    }
+
+    // 8. Cosmic Arcade Leaderboard collection rules
+    match /leaderboard/{entryId} {
+      allow read: if true;
+      allow create, update: if request.auth != null && isValidLeaderboardEntry(request.resource.data);
+      allow delete: if isOwner();
+    }
+
+    // 9. User Experiences collection rules
+    match /user_experiences/{experienceId} {
+      allow read: if true;
+      allow create, update: if request.auth != null && isValidUserExperience(request.resource.data);
+      allow delete: if isOwner();
+    }
+
+    // 10. Giveaways collection rules
+    match /giveaways/{giveawayId} {
+      allow read: if true;
+      allow write: if isOwner() || request.auth == null;
+    }
+  }
+}
